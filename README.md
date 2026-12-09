@@ -4,7 +4,7 @@
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">中文</a> · <a href="https://sh00tg0a1.github.io/3deck/">Live demos</a></p>
 
-3deck is an Agent Skill for Claude Code and other coding agents that support skills. It is a wizard that turns a finished slide deck into a 3D presentation:
+3deck is an Agent Skill for Claude Code and other coding agents that support skills. It is a wizard that turns a slide deck (finished, a draft or just an outline) into a 3D presentation:
 
 - a three.js world sits behind the slides
 - each chapter has its own place in that world
@@ -12,12 +12,15 @@
 
 The result is one HTML file that plays offline and falls back to the flat deck when WebGL is unavailable.
 
-<p align="center"><a href="https://sh00tg0a1.github.io/3deck/"><img src="site/shots/gallery.jpg" alt="The demo scenes" width="860"></a></p>
+<p align="center"><img src="docs/media/deepspace-en.webp" alt="The deep-space demo: the cover, then the camera flies to the Moon and to Mars, and callouts appear beside the probes" width="860"></p>
+
+<p align="center"><sub>The deep-space demo: from the cover to the Moon and on to Mars. <a href="https://sh00tg0a1.github.io/3deck/demo/deepspace/en.html">Open it</a> · <a href="https://sh00tg0a1.github.io/3deck/">All live demos</a></sub></p>
 
 ## What makes it different
 
-- **It starts from your deck.** Words, slide order and build steps stay as they are. Before delivery every slide's text is compared with the original, and a single changed character fails the check.
-- **The words live where they belong.** You choose. In the scene: each page's words sit on the thing the page talks about (alerts on the public screen above a bus stop, rules in an open book, a callout pinned to a drain grate) and the camera looks at it. A page on a screen or a board is a thing in the world: it is shot with its surroundings, it keeps showing its words as the camera passes, and rain or people in front of it pass over the words. Or floating: the words stay on translucent panels and the scene is the stage behind them.
+- **It starts from your deck.** HTML, PPTX or an outline. Words, slide order and build steps stay as they are. Before delivery every slide's text is compared with the original, and a single changed character fails the check.
+- **The words live where they belong.** You choose. In the scene: each page's words sit on the thing the page talks about (alerts on the public screen above a bus stop, rules in an open book, a callout pinned to a drain grate) and the camera looks at it. A page on a screen or a board is a thing in the world: it is shot with its surroundings, it keeps showing its words as the camera passes, and rain or people in front of it pass over the words. Words can also be painted on the ground, written across the sky, or lean back and slide in like an opening crawl. Or floating: the words stay on translucent panels and the scene is the stage behind them.
+- **A scene that fits your content.** Pick a ready-made scene, or name none: the agent writes a few lines describing a room, a garden, a park or a street, one corner per chapter, and the engine builds it. No scene code.
 - **A calm camera.** Moves turn and travel within comfort limits, long hops fade out and in instead of flying, and the text waits until the camera has arrived. Ambient motion is clamped, so nothing shakes.
 - **Built from a kit.** Lamps, windows, screens, solar arrays, wind turbines, trees, signs, books and people come from one element kit with one lighting formula, so a new scene looks right even when a smaller model writes it.
 - **A wizard.** Every step shows you something first (a chapter table, scene candidates, sample screenshots) and waits for your go-ahead. You can go back to any step.
@@ -26,35 +29,13 @@ The result is one HTML file that plays offline and falls back to the flat deck w
   - that nothing shakes or flickers, the subject isn't hidden behind text, the camera doesn't pass through walls or move too fast
   - that text placed in the scene is big enough to read, and that a page on a screen or board is shot in its surroundings with nothing standing in front of its words
 
-## The wizard
-
-| Step | What happens | What you see |
-| --- | --- | --- |
-| 0 | Get the material: HTML, PPTX or an outline, turned into a "flat deck" | screenshots of the flat deck |
-| 1 | List the chapters | a table: each slide's chapter, builds, length |
-| 2 | Choose a scene, a style, and where the text lives (in the scene or floating) | three candidates, each with an ASCII sketch |
-| 3 | Order the layers: which chapters are foundations (bottom), which are goals (top); with text in the scene, which object each page sits on | a zone mapping and a placement table |
-| 4 | Samples | cover, zones, end and a transition filmstrip |
-| 5 | Build the whole deck and verify it | the overview sheet and check results |
-| 6 | Deliver | one HTML file |
-
-## Demo scenes
-
-Each scene comes with a themed ~10-slide demo in English and Chinese; each one is a single HTML file.
-
-| Scene | Demo topic | Where chapters go | Text |
-| --- | --- | --- | --- |
-| `tower` | How a data platform is built, layer by layer | ring stations up a lattice tower, bottom-up | station screens and callouts |
-| `deepspace` | Leaving Earth: a short history of deep-space exploration | bodies along a route, near to far | callouts on planets and probes |
-| `meadow` | Flowers and their pollinators | waypoints on a meadow path | trail panels and callouts |
-| `rain` | How a city catches a rainstorm | lit places along a rainy street | a public screen above the bus stop, notices, callouts along the drains |
-| `interior` | Running a good retrospective | stations in a night meeting room built from a description (no scene code) | wall display, whiteboards, sticky-note wall, kanban, a timeline on the floor |
-| `toon` | Where an island gets its energy | landmarks around a small island | turbine nameplate, harbour board, callouts |
-| `garden` | Turning an empty lot into a community garden | corners of a garden built from a description (no scene code) | notice, sign post, words painted on the lawn and written on the sky, callouts |
-
-The wizard can also build a new metaphor for your content: a space elevator, a factory line, a metro map.
-
 ## Install
+
+```bash
+npx skills add sh00tg0a1/3deck          # pick the agents to install to; -g installs for your user
+```
+
+Or by hand:
 
 ```bash
 git clone https://github.com/sh00tg0a1/3deck.git
@@ -62,7 +43,7 @@ cp -r 3deck/skills/3deck ~/.claude/skills/        # Claude Code, personal
 # or per project: cp -r 3deck/skills/3deck <project>/.claude/skills/
 ```
 
-Needs Python 3.7+, Node.js 22+ (for its built-in WebSocket) and Chrome or Chromium. Nothing to install from a package manager.
+Needs Python 3.7+, Node.js 22+ (for its built-in WebSocket) and Chrome or Chromium. The skill itself pulls in no packages.
 
 ## Use
 
@@ -83,6 +64,36 @@ node $S/verify.mjs build/deck-3d.html --source deck.html --out 3deck-verify   # 
 
 Presenting: ← → navigate, Shift skips a slide, G contents, F full screen, M motion on/off.
 
+## The wizard
+
+| Step | What happens | What you see |
+| --- | --- | --- |
+| 0 | Get the material: HTML, PPTX or an outline, turned into a "flat deck" | screenshots of the flat deck |
+| 1 | List the chapters | a table: each slide's chapter, builds, length |
+| 2 | Choose a scene, a style, and where the text lives (in the scene or floating) | three candidates, each with an ASCII sketch |
+| 3 | Order the layers: which chapters are foundations (bottom), which are goals (top); with text in the scene, which object each page sits on | a zone mapping and a placement table |
+| 4 | Samples | cover, zones, end and a transition filmstrip |
+| 5 | Build the whole deck and verify it | the overview sheet and check results |
+| 6 | Deliver | one HTML file |
+
+## Demo scenes
+
+Each scene comes with a themed ~10-slide demo in English and Chinese; each one is a single HTML file. [Open them in your browser](https://sh00tg0a1.github.io/3deck/).
+
+<p align="center"><a href="https://sh00tg0a1.github.io/3deck/"><img src="site/shots/gallery.jpg" alt="The demo scenes" width="860"></a></p>
+
+| Scene | Demo topic | Where chapters go | Text |
+| --- | --- | --- | --- |
+| `tower` | How a data platform is built, layer by layer | ring stations up a lattice tower, bottom-up | station screens and callouts |
+| `deepspace` | Leaving Earth: a short history of deep-space exploration | bodies along a route, near to far | callouts on planets and probes |
+| `meadow` | Flowers and their pollinators | waypoints on a meadow path | trail panels and callouts |
+| `rain` | How a city catches a rainstorm | lit places along a rainy street | a public screen above the bus stop, notices, callouts along the drains |
+| `interior` | Running a good retrospective | stations in a night meeting room built from a description (no scene code) | wall display, whiteboards, sticky-note wall, kanban, a timeline on the floor |
+| `toon` | Where an island gets its energy | landmarks around a small island | turbine nameplate, harbour board, callouts |
+| `garden` | Turning an empty lot into a community garden | corners of a garden built from a description (no scene code) | notice, sign post, words painted on the lawn and written on the sky, callouts |
+
+The wizard can also build a new metaphor for your content: a space elevator, a factory line, a metro map.
+
 ## Build the demos locally
 
 ```bash
@@ -102,6 +113,7 @@ skills/3deck/
   assets/vendor/           three.js r149 (MIT)
   references/              deck format, config, metaphors, visual rules, scene contract, pitfalls, verification
 docs/zh-CN/                Chinese translation of the skill docs
+docs/media/                the README demo clip
 demo/<scene>/              themed demo decks (en, zh) and their config
 evals/                     test cases for the skill (run them with a smaller model too)
 site/                      the GitHub Pages landing page
