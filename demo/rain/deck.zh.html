@@ -41,6 +41,12 @@
   .scene b { display: block; font-size: 20px; margin-bottom: 6px; }
   .scene { padding: 18px 20px; font-size: 15px; line-height: 1.55; color: var(--mute); }
   code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .92em; color: var(--acc); }
+  /* a chart page: the table is the source; 3deck draws it as a chart (data-chart) */
+  .chart { padding: 20px 26px 16px; }
+  .chart table { border-collapse: collapse; font-size: 18px; width: 100%; }
+  .chart th, .chart td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); }
+  .chart th { color: var(--mute); font-weight: 500; font-size: 15px; }
+  .src { font-size: 13px; color: var(--mute); margin-top: 10px; letter-spacing: .04em; }
   /* without 3deck the slides just stack; the runtime takes over when it is present */
   html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
 
@@ -81,10 +87,10 @@
 
   <section class="slide" data-chapter="为什么会积水">
     <h2>雨水的路线，每一站都可能卡住</h2>
-    <ol class="steps glass" data-at="gutter" style="width:470px;counter-reset:s 0"><li>落在屋顶和路面<span>几乎不渗入</span></li></ol>
-    <ol class="steps glass" data-at="inlet" data-step="1" style="width:470px;counter-reset:s 1"><li>流进雨水口<span>被杂物堵住就进不去</span></li></ol>
-    <ol class="steps glass" data-at="manhole" data-step="2" style="width:470px;counter-reset:s 2"><li>进入地下管网<span>超过管径就会满</span></li></ol>
-    <ol class="steps glass" data-at="outfall" data-step="3" style="width:470px;counter-reset:s 3"><li>排入河湖<span>水位高时排不出</span></li></ol>
+    <ol class="steps glass" data-at="gutter" data-cue="route:1" style="width:470px;counter-reset:s 0"><li>落在屋顶和路面<span>几乎不渗入</span></li></ol>
+    <ol class="steps glass" data-at="inlet" data-step="1" data-cue="route:2" style="width:470px;counter-reset:s 1"><li>流进雨水口<span>被杂物堵住就进不去</span></li></ol>
+    <ol class="steps glass" data-at="manhole" data-step="2" data-cue="route:3" style="width:470px;counter-reset:s 2"><li>进入地下管网<span>超过管径就会满</span></li></ol>
+    <ol class="steps glass" data-at="outfall" data-step="3" data-cue="route:4" style="width:470px;counter-reset:s 3"><li>排入河湖<span>水位高时排不出</span></li></ol>
     <div class="glass note" data-at="puddle" data-step="3" style="width:400px">任何一站卡住，水都会回到街面上。</div>
     <div class="foot">01 为什么会积水</div>
   </section>
@@ -123,6 +129,24 @@
     </div>
     <div class="glass note" data-step="1" style="width:860px;position:absolute;left:72px;bottom:62px">平时，它们是公园和风景。暴雨时，它们的任务是留出空位，把水接住。</div>
     <div class="foot">04 公园和水体</div>
+  </section>
+
+  <section class="slide" data-chapter="预警和应对">
+    <h2>预报告诉我们，最大的雨在什么时候</h2>
+    <div class="glass chart" style="width:600px">
+      <table data-chart="bar" data-h="300">
+        <thead><tr><th>时间</th><th>雨量（毫米/小时）</th></tr></thead>
+        <tbody>
+          <tr data-cue="storm:-0.6"><td>18:00</td><td>4</td></tr>
+          <tr data-step="1" data-cue="storm:-0.2"><td>19:00</td><td>12</td></tr>
+          <tr data-step="2" data-cue="storm:1"><td>20:00</td><td>38</td></tr>
+          <tr data-step="3" data-cue="storm:0.3"><td>21:00</td><td>22</td></tr>
+          <tr data-step="4" data-cue="storm:-0.5"><td>22:00</td><td>6</td></tr>
+        </tbody>
+      </table>
+      <p class="src">示例：某个傍晚的逐小时预报</p>
+    </div>
+    <div class="foot">05 预警和应对</div>
   </section>
 
   <section class="slide" data-chapter="预警和应对">

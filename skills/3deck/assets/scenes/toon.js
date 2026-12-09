@@ -22,6 +22,11 @@
  *   turbine    nameplate on the windmill zone's near turbine (plaque)
  *   notice     notice board at the harbour (board)
  *
+ * Points for data-at: lantern, battery, tank, generator (lighthouse); rotor, nacelle, wires (windmill); sunlight, panel,
+ *   cable, inverter, panels, plants (solar); jetty (harbour); room, lamp, walls, washing, jobs (cottage).
+ * Cues for data-cue: solar 0..2 (0.5 sunlight on the panels, 1 the panels shine, 2 current runs to the homes; 1.5 a
+ *   cloudy day). Any point name also works as a cue: the engine lights a beacon on it.
+ *
  * Local frame of every landmark: +Z faces the island centre (towards the camera), -Z faces the sea.
  */
 window.D3SCENE = function (THREE, api) {
@@ -321,6 +326,54 @@ window.D3SCENE = function (THREE, api) {
   };
   // a callout point: on an object, in its local space (the deck's data-at names it)
   var point = function (name, obj, at, r) { if (api.point) api.point(name, obj, { at: at, r: r }); };
+  // the solar cue (data-cue="solar:v"): 0 quiet; 0.5 sunlight falls on the panels; 1 the panels shine; above 1 current runs
+  // along the cable from the array to the inverter and on towards the homes, as beads of light (2: full; 1.5: a cloudy day,
+  // fewer and slower). Built in the landmark's frame by solarFlow(g); the cue is registered once.
+  var flows = [];
+  var solarFlow = function (g) {
+    var sun = new THREE.Color(0xffd27a), f = { beads: [], phase: 0 };
+    f.glow = api.glow(sun, 15, 0); f.glow.position.set(-2, 1.9, -1.6); f.glow.visible = false; g.add(f.glow);
+    // short slanted rays that fade out upward (vertex colour black at the top: additive, so it vanishes)
+    var rays = [], rc = [], dir = new THREE.Vector3(-0.35, 1, -0.55).normalize();
+    [[-7.6, 0.2], [-5.8, -3.2], [-4.0, 0.2], [-2.2, -3.2], [-0.4, 0.2], [1.4, -3.2], [3.2, 0.2]].forEach(function (q) {
+      var e = new THREE.Vector3(q[0], 1.9, q[1]), st = e.clone().addScaledVector(dir, 5.5);
+      rays.push(st.x, st.y, st.z, e.x, e.y, e.z); rc.push(0, 0, 0, sun.r, sun.g, sun.b);
+    });
+    var rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(rays, 3)); rg.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
+    f.rays = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    f.rays.visible = false; g.add(f.rays);
+    var P = [[4.7, 0.3, -1.55], [6.5, 0.3, -1.55], [6.7, 0.3, -1.3], [6.7, 0.3, 13.5]].map(function (q) { return new THREE.Vector3(q[0], q[1], q[2]); });
+    var L = [0]; for (var i = 1; i < P.length; i++) L.push(L[i - 1] + P[i].distanceTo(P[i - 1]));
+    f.P = P; f.L = L; f.len = L[L.length - 1];
+    f.mat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+    f.group = new THREE.Group(); f.group.userData.d3motion = 'cue'; f.group.visible = false; g.add(f.group);
+    for (var b = 0; b < 9; b++) { var m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), f.mat); f.group.add(m); f.beads.push(m); }
+    f.place = function () {
+      var n = f.beads.length;
+      f.beads.forEach(function (m, k) {
+        var d = ((f.phase + k / n) % 1) * f.len, j = 1;
+        while (j < P.length - 1 && L[j] < d) j++;
+        m.position.copy(P[j - 1]).lerp(P[j], Math.max(0, Math.min(1, (d - L[j - 1]) / ((L[j] - L[j - 1]) || 1))));
+      });
+    };
+    f.place();
+    flows.push(f);
+    if (flows.length > 1) return;
+    var amt = 0;
+    // the beads move with the engine's motion clock (frozen by M and reduced motion): one pass takes 6 s at full current
+    motion.each(function (dt) { if (amt > 0) flows.forEach(function (x) { x.phase = (x.phase + dt * amt / 6) % 1; x.place(); }); });
+    if (api.cue) api.cue('solar', function (v) {
+      var sunA = Math.max(0, Math.min(1, v * 2)), shine = Math.max(0, Math.min(1, v)), cur = Math.max(0, Math.min(1, v - 1));
+      amt = cur;
+      flows.forEach(function (x) {
+        x.rays.visible = sunA > 0; x.rays.material.opacity = 0.9 * sunA;
+        x.glow.visible = shine > 0; x.glow.material.opacity = 0.32 * shine;
+        x.group.visible = cur > 0; x.mat.opacity = 0.25 + 0.75 * cur;
+        x.beads.forEach(function (m, k) { m.visible = cur >= 1 || k % 2 === 0; });
+      });
+    }, { rate: 1.2 });
+  };
   var anchored = {};   // facts the camera needs about the content surfaces
 
   // ---------- the landmarks ----------
@@ -389,6 +442,7 @@ window.D3SCENE = function (THREE, api) {
       var bn = K(g, 'bench', { scale: 1.2 }, 1.0, 1.29, -9.0, 180);             // a man on a bench, looking out to sea
       void bn;
       K(g, 'person', { pose: 'sit', seat: 0.54, seed: 14, shirt: '#c9a24f', pants: '#3a3f45', scale: 1.2 }, 1.0, 1.29, -9.0, 180);
+      point('jetty', g, [0, 1.6, -20], 3);
       var nx = -4.9, nz = 0.9;
       var nb = K(g, 'sign', { variant: 'post', surface: 'notice', w: 4.6, h: 1.6, fg: hx(C.ink), bg: '#f3e6c4' }, nx, gy(lm, nx, nz), nz, 0);
       void nb;
@@ -478,6 +532,7 @@ window.D3SCENE = function (THREE, api) {
       point('inverter', g, [6.66, 1.7, -1.5], 1.2);
       point('panels', g, [-2, 1.7, -1.6], 6.5);
       point('plants', g, [13.6, 1.0, 3.8], 1.8);
+      solarFlow(g);
       K(g, 'tree', { kind: 'round', height: 5.4, leaf: hx(C.leaf), leaf2: hx(C.leafL) }, -13, gy(lm, -13, -9) - 0.1, -9, 0);
       zoneSign(g, lm, -8.5, 9.5, 16);
     },

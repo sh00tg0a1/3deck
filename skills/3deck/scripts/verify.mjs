@@ -17,7 +17,7 @@
 //   contrast  the cover and the end: each line of their words stands clear of the scene behind it (ratio 3:1 or more)
 //   path      camera moves between zones stay continuous: no flat/dark frame, no jump in average colour
 //   comfort   every page turn's camera move stays under the comfort limits (turn rate, travel, subject swing); long moves dissolve
-//   place     with "text": "world", every content page anchors its words (data-on / data-at), leans back (data-lean) or says data-float
+//   place     with "text": "world", every content page anchors its words (data-on / data-at), leans back (data-lean), is a chart or cues the scene, or says data-float
 //   read      anchored text is at least 14 px at 1280x720
 //   carrier   a page on a carrier (data-on) is shot in its surroundings (its words cover at most ~half the frame) and
 //             nothing in the scene stands in front of its words
@@ -141,7 +141,7 @@ const check = (name, ok, detail, ms) => {
 
 // ---------- visual checks: calm, clear, path ----------
 // All three look at the 3D picture only. Thresholds were calibrated on the demo decks; see references/qa.md.
-const ENGINE = 4;   // the stage.js hook level this verify.mjs needs (window.__3deck.v)
+const ENGINE = 5;   // the stage.js hook level this verify.mjs needs (window.__3deck.v)
 const T = {
   calmMs: 2400,        // calm: observation window (the first frame is dropped: scene easing may still be arriving)
   calmFrames: 7,       // calm: screenshots in the window
@@ -490,7 +490,7 @@ async function comfortCheck(meta) {
 // place: with "text": "world" in 3deck.json, every content page puts its words on an object (data-on / data-at) or says data-float
 async function placeCheck(meta) {
   const t0 = Date.now(), mode = (meta.cfg && meta.cfg.text) || 'float';
-  const info = await js(`deck.slides.map((s, k) => ({ k, anchored: !!s.querySelector('[data-on], [data-at]'), float: s.hasAttribute('data-float') || !!s._lean }))`);
+  const info = await js(`deck.slides.map((s, k) => ({ k, anchored: !!s.querySelector('[data-on], [data-at], table[data-chart], [data-cue]') || s.hasAttribute('data-cue'), float: s.hasAttribute('data-float') || !!s._lean }))`);
   const pages = info.filter(p => meta.at[p.k] && meta.at[p.k].kind === 'page');
   // a name the scene never registered silently leaves a flat card where the deck asked for a thing in the world
   const miss = await js(`(() => { const A = window.__3deckAnchor; if (!A) return []; const S = A.surfaces, P = A.points, out = [];
@@ -508,9 +508,9 @@ async function placeCheck(meta) {
   if (mode !== 'world') return check('place', !named.length, named.length ? named.join(' | ') : `text floats; ${pages.filter(p => p.anchored).length} of ${pages.length} pages anchored`, Date.now() - t0);
   const loose = pages.filter(p => !p.anchored && !p.float).map(p => p.k + 1);
   const bad = [];
-  if (loose.length) bad.push(`slides ${loose.join(', ')} float in a world-text deck: put their words on the object they talk about (data-on for a real carrier, data-at for a callout), or, when nothing in the scene fits, let them lean back (data-lean) or mark the section data-float`);
+  if (loose.length) bad.push(`slides ${loose.join(', ')} float in a world-text deck: put their words on the object they talk about (data-on for a real carrier, data-at for a callout), or, when nothing in the scene fits, let them lean back (data-lean) or mark the section data-float. A chart page (data-chart) or one that drives the scene (data-cue) may float`);
   bad.push(...named);
-  check('place', !bad.length, bad.length ? bad.join(' | ') : `world text: all ${pages.length} pages anchored, leaning or marked data-float, every name registered by the scene, none nested`, Date.now() - t0);
+  check('place', !bad.length, bad.length ? bad.join(' | ') : `world text: all ${pages.length} pages anchored, leaning, charts or cues, or marked data-float, every name registered by the scene, none nested`, Date.now() - t0);
 }
 
 // read: text anchored to a surface must still be readable once the camera has settled (at 1280x720)
@@ -610,6 +610,20 @@ try {
     })()`);
     check('walk', walk.last === meta.n - 1 && walk.step === meta.steps[meta.n - 1] && !errors.length,
       `${presses} presses reach slide ${walk.last + 1}/${meta.n}, step ${walk.step}` + (errors.length ? `; console errors: ${errors.slice(0, 3).join(' | ')}` : ''));
+    // link: every data-cue names a scene cue or a point; every data-chart table was read and drawn (the walk showed them all)
+    const lk = await js(`(() => {
+      const C = window.__3deck && __3deck.cues ? __3deck.cues() : null, bad = [];
+      let cues = 0;
+      deck.slides.forEach((sl, k) => [sl, ...sl.querySelectorAll('[data-cue]')].forEach(el => (el.getAttribute('data-cue') || '').trim().split(/\\s+/).filter(Boolean).forEach(t => {
+        const m = /^([\\w.-]+)(?::(-?\\d*\\.?\\d+))?$/.exec(t); cues++;
+        if (!m) bad.push('slide ' + (k + 1) + ': data-cue "' + t + '" is not name or name:number');
+        else if (C && !C.cues.includes(m[1]) && !C.points.includes(m[1])) bad.push('slide ' + (k + 1) + ': cue "' + m[1] + '" is neither a cue of this scene (' + (C.cues.join(', ') || 'it has none') + ') nor one of its points');
+      })));
+      const charts = window.__3deckChartState ? __3deckChartState() : [];
+      charts.forEach(c => { if (c.err) bad.push('slide ' + (c.slide + 1) + ': chart: ' + c.err + ' (the table shows as a table)'); else if (!c.drawn || c.marks !== c.rows) bad.push('slide ' + (c.slide + 1) + ': chart drew ' + c.marks + ' of ' + c.rows + ' rows'); });
+      return { bad, cues, charts: charts.length };
+    })()`);
+    check('link', lk.bad.length ? false : (lk.cues || lk.charts ? true : 'skip'), lk.bad.length ? lk.bad.slice(0, 6).join(' | ') : lk.cues || lk.charts ? `${lk.cues} cues, ${lk.charts} charts` : 'no data-cue or data-chart in this deck');
     await settle(1200);
     const st = await js(`({ active: document.querySelectorAll('#stage > .slide.active').length, leaving: document.querySelectorAll('#stage > .slide.leaving').length, moving: window.__3deck && window.__3deck.state().moving })`);
     check('settle', st.active === 1 && !st.leaving && !st.moving, JSON.stringify(st));

@@ -173,6 +173,12 @@ node scripts/outline.mjs <flat.html> --init 3deck.json
 
   把它们和板子、屏幕混着用。所有页面都落在同一种东西上的演示，看起来就是同一页重复了很多遍。
 - 讲的内容没有可见物件的页面，保留浮动面板，或者向后仰（`data-lean`）；在表里说明原因。
+- 找出静态幻灯片做不好的页面，写进"载体"一栏：
+  - 随时间变化、或在几个类别之间比较的数字 → 随步骤长出来的图表（`table[data-chart]`：bar、line、share）；
+  - 讲的是场景能演出变化的东西 → 联动（`data-cue`）：20:00 那根柱子出来时雨变大，雨水路线一站一站亮起来，电流沿电缆流动（每个场景在文件开头列出自己的联动）；
+  - 图表的一行或列表的一项讲的是某一件物件 → 用那件物件的点位当联动：物件上亮起标记，镜头保证它在画面里。
+
+  平面演示里还没有的图表页是新内容：用用户自己的数字提出来（或者明说数字只是示例），用户同意后才写进平面演示。
 - 问：「每一页放在对的东西上了吗？」
 
 写好 `zones`、`order` 和 `renumber`，再设 `wizard.step = 4`。
@@ -212,6 +218,7 @@ node scripts/outline.mjs <flat.html> --init 3deck.json
        </div>
      </section>
      ```
+   - **图表和联动**（两种方式都适用）：给表格加 `data-chart`，给元素加 `data-cue`；都是结构，不是文字（`references/deck-format.md`）。新隐喻用 `api.cue` 注册自己的联动（`references/scene-contract.md`）。样张里把一张图表页和一张联动页逐步按一遍，每一步都看。
    - **使用 `"text": "float"`：** 在几页读起来自然的页面上提供锚点。合适的候选：
      - 引文或原则 → 书或画
      - 计划或清单 → 白板
@@ -305,7 +312,7 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 | [`scripts/build.mjs`](../../skills/3deck/scripts/build.mjs) | 平面版 + 引擎 + 场景 → 单个 HTML 文件（对场景运行 `lint.mjs`） |
 | [`scripts/lint.mjs`](../../skills/3deck/scripts/lint.mjs) | 对场景代码做静态检查，找出已知的坑 |
 | [`scripts/verify.mjs`](../../skills/3deck/scripts/verify.mjs) | 在 Chrome 里验收并截图，写出 `sheet.png` 和 `report.json` |
-| [`assets/engine/`](../../skills/3deck/assets/engine/) | 翻页运行时和文字动效（`runtime.*`）、3D 舞台（`stage.*`）、元素套件和有界运动（`kit.js`）、场景物体上的内容（`anchor.*`）、由描述搭出的房间（`space.js`，目录在 `space.json`） |
+| [`assets/engine/`](../../skills/3deck/assets/engine/) | 翻页运行时和文字动效（`runtime.*`）、由表格画出的图表（`chart.*`）、3D 舞台和联动（`stage.*`）、元素套件和有界运动（`kit.js`）、场景物体上的内容（`anchor.*`）、由描述搭出的房间（`space.js`，目录在 `space.json`） |
 | [`assets/scenes/`](../../skills/3deck/assets/scenes/) | 现成场景：`tower`、`deepspace`、`meadow`、`rain`、`toon`（以及较早的工作室 `interior`；房间优先用空间）；`_template.js` 用来新做一个 |
 | [`assets/deck-starter.html`](../../skills/3deck/assets/deck-starter.html) | 平面版的起始样式 |
 | [`references/deck-format.md`](references/deck-format.md) | 平面版格式和导入方法 |

@@ -37,6 +37,8 @@ The 3D version is built from the **flat deck**: an ordinary HTML file in any sty
 | Optional `data-skin="paper\|board\|screen\|plaque"` | With `data-on`: how the content looks on the surface. Default follows the surface kind (frame → paper sheet; book, paper → page ink; board; screen; plaque, sign). The ink (light or dark) follows the surface's own colour automatically |
 | Optional `data-at="<point>"` | Pins this element beside a point on an object in the 3D scene, with a leader line: the words *describe* that object (a drain grate, a downpipe, a bee). See below |
 | Optional `data-side="left\|right\|up\|down"` | With `data-at`: the side of the point the label prefers. It moves to another side only when that one would cover the title or another label. Default: chosen automatically |
+| Optional `table[data-chart="bar\|line\|share"]` | Draws the table as a chart that grows with the slide's steps. The table stays the source and the text. See below |
+| Optional `data-cue="name:value"` | Lets this element drive the scene while it shows: the rain gets heavier, a route lights up, a beacon marks an object. See below |
 | Optional `data-fit="box"` | With `data-on`: keep the element's declared width and height instead of fitting the content to the surface |
 | No navigation script of its own | Keys, touch, contents and URL position belong to the 3deck runtime |
 | Local images by relative path | The build inlines them as data URIs |
@@ -108,6 +110,48 @@ Words that lie back and run away from the eye, like an opening crawl. Use it on 
 - On arrival the block slides up along the tilted plane and stops. It never keeps scrolling: people read at their own pace. With motion off it simply appears.
 - The engine picks the tilt: up to 40 degrees, less when the line farthest away would read under 14 px at 720p (a line already set smaller keeps five sixths of its size). A long block therefore leans less. Keep it to a few lines; verify `read` fails a block that cannot lean far enough to show and still read.
 - Only with the runtime (`html.d3`): the flat deck stays as written.
+
+## Charts and linkage: `data-chart` and `data-cue`
+
+A page can do what a picture of a slide cannot: a chart that grows as the speaker talks, and words that change the world behind them. Both stay plain HTML in the flat deck.
+
+### `data-chart`
+
+```html
+<div class="glass chart" style="width:600px">
+  <table data-chart="bar">
+    <thead><tr><th>Time</th><th>Rain (mm per hour)</th></tr></thead>
+    <tbody>
+      <tr><td>18:00</td><td>4</td></tr>
+      <tr data-step="1"><td>19:00</td><td>12</td></tr>
+      <tr data-step="2"><td>20:00</td><td>38</td></tr>
+    </tbody>
+  </table>
+  <p class="src">An example forecast for one evening</p>
+</div>
+```
+
+- The header row names what the rows are and each series (with its unit). Each body row is a category (first cell, as written) and its values. The number drawn is the first number in the cell (`38 mm` → 38, `1,200` → 1200); the cell's own text is what the chart prints beside the mark, so every word on screen is the author's.
+- `bar`: a bar per row and series. `line`: a line per series across the rows. `share`: a ring with one arc per row (the first value column), the category and value listed beside it. Values are 0 or more.
+- A row with `data-step` appears with that step: its bar rises, its stretch of line draws, its arc sweeps. The latest revealed row is the one being talked about: its mark is bright, the others step back (their words stay readable).
+- Colours follow the look: `--d3-c0` … `--d3-c5` (accent, accent2, dim and paler tints of each). `data-color` on a row (share) or a header cell (bar, line) sets one mark's colour; use it when a colour means something (sun yellow, sea blue).
+- `data-h` on the table sets the chart's height in px; the width is its container's. Put the table in a panel with a width, on a page of its own or beside one short card.
+- Write numbers you can stand behind. Illustrative numbers say so on the slide (`An example forecast for one evening`).
+- In the flat deck and without the runtime it is the table you wrote. In 3D the table stays in the page for screen readers and the text check; the chart beside it is drawn by the engine. A table it cannot read (a cell with no number, a negative value) keeps showing as a table and verify `link` names it.
+
+### `data-cue`
+
+```html
+<ol class="steps glass" data-at="inlet" data-step="1" data-cue="route:2">…</ol>
+<tr data-step="2" data-cue="storm:1"><td>20:00</td><td>38</td></tr>
+<tr data-step="1" data-cue="panels"><td>Sun</td><td>30%</td></tr>
+```
+
+- `data-cue="name"` or `"name:value"` (value 1 when left out; several separated by spaces) on any element of a slide, the `<section>` included. While the element shows, the scene follows: a cue element with a `data-step` takes over when its step is pressed.
+- The scene owns the names. Each scene lists its cues in its file header (rain: `route` 0–4, `storm` −1…1; toon: `solar` 0–2). A cue moves smoothly to its new value and back to 0 when the page leaves; with motion off it changes at once.
+- Any point of the scene (the names `data-at` takes) also works as a cue: the engine lights a beacon on that object (a halo and a ring in the accent colour), and the camera frames every point named this way like a callout's pin, on the side of the slide its own blocks leave free. Use it to tie a chart row or a list item to the thing it is about.
+- Changes on the slide's own entrance wait until the camera has arrived. Cue only what the words are saying at that moment: one cue per element, matching the text (the 20:00 bar drives the downpour, not the 18:00 one).
+- A name the scene does not know fails verify `link`.
 
 ## Keep the text readable over a 3D world
 

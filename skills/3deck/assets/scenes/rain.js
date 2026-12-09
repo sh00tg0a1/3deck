@@ -12,7 +12,13 @@
  * Fixtures and furniture come from the kit (api.kit, real style): street, wall and path lamps, shop and flat windows, lit
  * signs, the shelter's bench and notice frame, the pond's trees, a wall screen, and people with umbrellas. Ambient motion
  * goes through api.motion (tree sway, slow reflection pulse) and kit.walkPath. Surfaces for the deck's data-on:
- * rain.menu (cafe wall board), rain.notice (poster in the bus shelter), rain.pondinfo (information sign by the pond).
+ * rain.billboard (screen on the facade above the shelter), rain.display (small screen in the shelter), rain.notice (poster
+ * in the shelter), rain.pondinfo (information sign by the pond).
+ *
+ * Points for data-at: greenroof, downpipe, barrel (shop); hardroad, permeable, kerbcut, swale, overflow (crossing);
+ * gutter, inlet, grate, manhole, outfall, puddle (cafe).
+ * Cues for data-cue: route 0..4 (the water's route lights up stop by stop: roof and road, inlet, pipes, outfall; at the
+ * cafe), storm -1..1 (drizzle .. as built .. downpour).
  *
  * Rain is one LineSegments object moved in a vertex shader and wrapped around the camera. Ripples are one
  * mesh of ring quads. Everything else is merged by material. No textures or models are loaded.
@@ -350,6 +356,7 @@ window.D3SCENE = function (THREE, api) {
   // ---------- the water's route: puddles, grates, leaves, manhole, outfall (pages the deck pins its words to) ----------
   var P3 = function (x, y, z) { return new THREE.Vector3(x, y, z); };
   var point = function (name, x, y, z, r) { if (api.point) api.point(name, P3(x, y, z), { r: r }); };
+  var routes = [];   // the water's route of each cafe block, as four stops of polylines (the route cue lights them)
   var WET = emi('#1b2a37', 0.8), WETRIM = emi('#3d5a70', 0.35);
   var puddle = function (x, z, rx, rz, ripples) {
     [[1.12, WETRIM, 0.04], [1, WET, 0.045]].forEach(function (p) {
@@ -578,6 +585,12 @@ window.D3SCENE = function (THREE, api) {
     point('manhole', 3.4, 0.04, dz - 2.2, 0.7);
     point('outfall', WALK - 0.74, 1.0, oz, 0.9);
     point('puddle', 5.6, 0.05, dz - 7.6, 1.2);
+    routes.push([
+      [[WALK - 0.28, 10.84, z0 + 4], [WALK - 0.28, 10.84, dz], [DX, 10.6, dz], [DX, 0.07, dz], [7.6, 0.07, dz]],   // roof, downpipe, channel
+      [[7.6, 0.07, dz], [6.7, 0.07, dz]],                                                                       // into the inlet
+      [[6.7, 0.07, dz], [3.4, 0.07, dz - 2.2]],                                                                 // the pipe under the road
+      [[3.4, 0.07, dz - 2.2], [3.4, 0.07, oz], [WALK - 1.0, 0.07, oz], [WALK - 0.8, 1.0, oz]]                   // on to the outfall
+    ]);
   };
 
 
@@ -706,11 +719,11 @@ window.D3SCENE = function (THREE, api) {
     transparent: true, depthWrite: false, fog: false,
     uniforms: {
       uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(RB.x, RB.y, RB.z) },
-      uVel: { value: new THREE.Vector3(-3.2, -24, 0.6) }, uLen: { value: 1.25 },
+      uVel: { value: new THREE.Vector3(-3.2, -24, 0.6) }, uLen: { value: 1.25 }, uK: { value: 1 }, uA: { value: 0.55 },
       uL: { value: [] }, uLC: { value: [] }
     },
     vertexShader: [
-      'uniform float uTime, uLen; uniform vec3 uCam, uBox, uVel; uniform vec4 uL[8]; uniform vec3 uLC[8];',
+      'uniform float uTime, uLen, uK; uniform vec3 uCam, uBox, uVel; uniform vec4 uL[8]; uniform vec3 uLC[8];',
       'attribute vec4 aSeed; attribute float aEnd; varying float vA; varying vec3 vLit;',
       'void main(){',
       '  float sp = 0.82 + 0.36*aSeed.w;',
@@ -722,6 +735,7 @@ window.D3SCENE = function (THREE, api) {
       '  float d = distance(w, uCam);',
       '  vA = mix(1.0, 0.05, aEnd)*(1.0-smoothstep(16.0, 31.0, d))*smoothstep(0.6, 2.2, d)*(0.45 + 0.55*aSeed.w);',
       '  vA *= step(0.0, w.y);',
+      '  vA *= step(fract(aSeed.w*7.13 + aSeed.z*3.7), uK);',
       '  vLit = vec3(0.0);',
       '  for(int i=0;i<8;i++){ float k = 1.0 - smoothstep(0.0, uL[i].w, distance(w, uL[i].xyz)); vLit += uLC[i]*k*k; }',
       '  vLit *= 1.0 - smoothstep(5.0, 13.0, d);',
@@ -729,8 +743,8 @@ window.D3SCENE = function (THREE, api) {
       '}'
     ].join('\n'),
     fragmentShader: [
-      'varying float vA; varying vec3 vLit;',
-      'void main(){ vec3 c = vec3(0.50,0.60,0.72) + vLit*1.1; c /= max(1.0, max(c.r, max(c.g, c.b))); gl_FragColor = vec4(c, clamp(vA, 0.0, 1.0)*0.55); }'
+      'uniform float uA; varying float vA; varying vec3 vLit;',
+      'void main(){ vec3 c = vec3(0.50,0.60,0.72) + vLit*1.1; c /= max(1.0, max(c.r, max(c.g, c.b))); gl_FragColor = vec4(c, clamp(vA, 0.0, 1.0)*uA); }'
     ].join('\n')
   });
   for (var q = 0; q < 8; q++) {
@@ -758,7 +772,7 @@ window.D3SCENE = function (THREE, api) {
   // ---------- ripples on the wet ground ----------
   var rippleMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false,
-    uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() } },
+    uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uR: { value: 0.5 } },
     vertexShader: [
       'uniform float uTime; uniform vec3 uCam; attribute vec3 aC; attribute vec2 aK; varying vec2 vUv; varying float vP, vA;',
       'void main(){',
@@ -773,10 +787,10 @@ window.D3SCENE = function (THREE, api) {
       '}'
     ].join('\n'),
     fragmentShader: [
-      'varying vec2 vUv; varying float vP, vA;',
+      'uniform float uR; varying vec2 vUv; varying float vP, vA;',
       'void main(){ float d = length(vUv);',
       '  float q = (d - vP)*9.0; float ring = exp(-q*q);',
-      '  float a = ring*(1.0-vP)*(1.0-vP)*vA*0.5;',
+      '  float a = ring*(1.0-vP)*(1.0-vP)*vA*uR;',
       '  gl_FragColor = vec4(vec3(0.62,0.72,0.84), a); }'
     ].join('\n')
   });
@@ -810,6 +824,51 @@ window.D3SCENE = function (THREE, api) {
     g.setAttribute('aK', new THREE.Float32BufferAttribute(k, 2));
     var m = new THREE.Mesh(g, rippleFixed); m.frustumCulled = false; m.renderOrder = 4; S.add(m);
   });
+
+  // ---------- cues: the deck's words drive the street (data-cue) ----------
+  // route 0..4   the water's route from roof to outfall lights up stop by stop: 1 roof and road, 2 drain inlet, 3 pipes,
+  //              4 outfall. Each stop draws along its line; a soft light marks where it ends.
+  // storm -1..1  drizzle (-1), the rain as built (0), a downpour (1): fewer or more and longer streaks, ripples, mist.
+  var ROUTE_T = { value: 0 }, routeMats = [], routeEnds = [];
+  routes.forEach(function (stops) {
+    stops.forEach(function (pts, s) {
+      var path = new THREE.CurvePath();
+      for (var i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(P3(pts[i - 1][0], pts[i - 1][1], pts[i - 1][2]), P3(pts[i][0], pts[i][1], pts[i][2])));
+      var len = path.getLength();
+      var m = routeMats[s] || (routeMats[s] = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
+        uniforms: { uFill: { value: 0 }, uT: ROUTE_T, uLen: { value: len }, uC: { value: new THREE.Vector3(0.62, 0.82, 1.0) } },
+        vertexShader: 'varying float vU; void main(){ vU = uv.x; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+        fragmentShader: [
+          'uniform float uFill, uT, uLen; uniform vec3 uC; varying float vU;',
+          'void main(){ float a = 1.0 - smoothstep(uFill - 0.04, uFill, vU); if (a <= 0.0) discard;',
+          '  float f = 0.78 + 0.22*sin(vU*uLen*2.6 - uT*1.8);',   // lint: small (water running down a thin line)
+          '  gl_FragColor = vec4(uC*f, a*0.85); }'
+        ].join('\n')
+      }));
+      var tube = new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(8, Math.ceil(len * 5)), 0.06, 6, false), m);
+      tube.renderOrder = 6; tube.visible = false; S.add(tube);
+      var e = pts[pts.length - 1], g = api.glow(col('#9fd0ff'), 1.4, 0);
+      g.position.set(e[0], e[1] + 0.1, e[2]); g.visible = false; S.add(g);
+      (routeEnds[s] = routeEnds[s] || []).push({ tube: tube, glow: g });
+    });
+  });
+  if (api.cue) api.cue('route', function (L) {
+    routeMats.forEach(function (m, s) {
+      var f = Math.max(0, Math.min(1, L - s));
+      m.uniforms.uFill.value = f * 1.05;
+      routeEnds[s].forEach(function (r) { r.tube.visible = f > 0; r.glow.visible = f > 0.6; r.glow.material.opacity = Math.max(0, f - 0.6) / 0.4 * 0.55; });
+    });
+  }, { rate: 1.4 });
+  var FOG0 = S.fog.density;
+  if (api.cue) api.cue('storm', function (L) {
+    var k = Math.max(-1, Math.min(1, L)), u = rainMat.uniforms;
+    u.uK.value = k < 0 ? 1 + 0.85 * k : 1;
+    u.uA.value = 0.55 + (k < 0 ? 0.15 : 0.4) * k;
+    u.uLen.value = 1.25 * (1 + (k < 0 ? 0.45 : 0.9) * k);
+    rippleMat.uniforms.uR.value = 0.5 * (1 + (k < 0 ? 0.8 : 0.8) * k);
+    S.fog.density = FOG0 * (1 + 0.3 * k);
+  }, { rate: 0.9 });
 
   // ---------- camera views ----------
   // s: the page's subject (the landmark), as [x, y, dz (from the zone), r]; sized so it fills about a quarter of the frame
@@ -845,6 +904,7 @@ window.D3SCENE = function (THREE, api) {
     rainMat.uniforms.uCam.value.copy(cp);
     rippleMat.uniforms.uTime.value = tR;
     rippleMat.uniforms.uCam.value.copy(cp);
+    ROUTE_T.value = tR;
     dome.position.copy(cp);
     dome.material.uniforms.uT.value = tR;
     return false;

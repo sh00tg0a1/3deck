@@ -171,6 +171,13 @@
         el.classList.add('d3-pre');   // hidden until the first frame has placed it (html.has3d only)
         if (a && !a.surface) a.surface = el.getAttribute('data-on');
       });
+      // cue names on the slide (data-cue): those that turn out to be points join the shot like data-at pins (see view)
+      if (a) [sl].concat([].slice.call(sl.querySelectorAll('[data-cue]'))).forEach(function (el) {
+        (el.getAttribute('data-cue') || '').trim().split(/\s+/).forEach(function (t) {
+          var n = t.split(':')[0];
+          if (n) { a.cuePts = a.cuePts || []; if (a.cuePts.indexOf(n) < 0) a.cuePts.push(n); }
+        });
+      });
       var els = [].slice.call(sl.querySelectorAll('[data-at]'));
       if (!els.length) return;
       // Callouts written as a row of cards or a list (div.cols > div[data-at], ul > li[data-at]) keep that layout in the flat
@@ -618,11 +625,26 @@
       var sl = k != null && deck.slides[k], hd = sl && sl.querySelector(':scope > h1, :scope > h2');
       var sr = stage.getBoundingClientRect(), H = window.innerHeight, kk = sr.height / 720 || 1;
       var top = sr.top + Math.min(hd && hd.offsetHeight ? hd.offsetTop + hd.offsetHeight + 16 : 56, 320) * kk, bot = sr.top + (720 - 56) * kk;
-      var nt = 1 - 2 * top / H, nb = 1 - 2 * bot / H;
-      return { c: (nt + nb) / 2, h: (nt - nb) / 2 };
+      var nt = 1 - 2 * top / H, nb = 1 - 2 * bot / H, Wn = window.innerWidth;
+      var band = { c: (nt + nb) / 2, h: (nt - nb) / 2, x: 0, w: 1 };
+      // a page without callouts keeps its own blocks where the author put them (a chart panel, a card): pins framed for it
+      // (a cue that names a point) go into the side those blocks leave free
+      if (sl && !calls.some(function (c) { return c.k === k; })) {
+        var l = 1e9, r = -1e9;
+        [].slice.call(sl.children).forEach(function (el) {
+          if (el.hasAttribute('data-3deck') || el === hd || el.classList.contains('foot') || !el.offsetWidth) return;
+          l = Math.min(l, el.offsetLeft); r = Math.max(r, el.offsetLeft + el.offsetWidth);
+        });
+        var xl = 40, xr = 1240;
+        if (r > l && r < 1280 * 0.62) xl = r + 32; else if (r > l && l > 1280 * 0.38) xr = l - 32;
+        var nl = 2 * (sr.left + xl * kk) / Wn - 1, nr = 2 * (sr.left + xr * kk) / Wn - 1;
+        if (xl > 40 || xr < 1240) { band.x = (nl + nr) / 2; band.w = (nr - nl) / 2; }
+      }
+      return band;
     };
     var fitPoints = function (ps, yaw, pitch, frame, band) {
       frame = frame || FRAME; band = band || { c: 0, h: 1 };
+      var bx = band.x || 0, bw = band.w || 1;
       var W = window.innerWidth, H = window.innerHeight, th = tanH();
       var yr = yaw * Math.PI / 180, pr = pitch * Math.PI / 180;
       var D = new V3(Math.cos(pr) * Math.sin(yr), Math.sin(pr), Math.cos(pr) * Math.cos(yr)), f = D.clone().negate();
@@ -639,16 +661,21 @@
       var am = (amin + amax) / 2, bm = (bmin + bmax) / 2, d = 0, cmin = 1e9;
       rows.forEach(function (r) {
         var a = Math.abs(r[0] - am) + r[3] * 0, b = Math.abs(r[1] - bm);
-        d = Math.max(d, (a + r[3]) / (frame * th * (W / H)) - r[2], (b + r[3]) / (frame * band.h * th) - r[2]);
+        d = Math.max(d, (a + r[3]) / (frame * bw * th * (W / H)) - r[2], (b + r[3]) / (frame * band.h * th) - r[2]);
         cmin = Math.min(cmin, r[2]);
       });
       d = Math.max(d, 1.5 - cmin);
       // aim above the pins so they sit in the middle of the band, not behind the title
-      var ctr = c0.clone().addScaledVector(right, am).addScaledVector(upv, bm - band.c * d * th);
+      var ctr = c0.clone().addScaledVector(right, am - bx * d * th * (W / H)).addScaledVector(upv, bm - band.c * d * th);
       return { x: ctr.x, y: ctr.y, z: ctr.z, d: d, yaw: yaw, pitch: pitch, fx: 0.5, subject: { x: sp.x, y: sp.y, z: sp.z, r: sp.r } };
     };
     var view = function (at, sceneView) {
       var k = at && at.index, it = k != null ? firstItem(k) : null;
+      // the scene has registered its points by now: a cue that names one is framed like a callout's pin
+      if (at && at.cuePts && !at.cueDone) {
+        at.cueDone = true;
+        at.cuePts.forEach(function (n) { if (points[n]) { at.points = at.points || []; if (at.points.indexOf(n) < 0) at.points.push(n); } });
+      }
       if (it) { resolve(it); fitItem(it); }
       var s = it && it.state > 0 ? it.s : at && at.surface && lookup(at.surface);
       if (!s) {

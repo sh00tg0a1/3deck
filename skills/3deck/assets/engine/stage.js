@@ -354,6 +354,89 @@
   api.motion = mot.api;
   api.kit = window.D3KIT ? window.D3KIT(THREE, api) : null;
 
+  // --- cues: the deck's words drive the scene ---
+  // data-cue="name" or "name:value" (several, space-separated; value defaults to 1) on any element of a slide, the section
+  // included. While a slide shows, each name takes the value of its shown cue element with the highest step (a tie: the
+  // later one); a name the slide does not show goes to 0. The scene says what a name does with api.cue(name, fn, {rate}):
+  // the engine moves the level linearly toward the value (rate: units per second, default 1.5; at once with motion off)
+  // and calls fn(level, target) on every frame while it changes. A name that is no cue but a point (api.point) lights a
+  // beacon on that point: a halo and a ring in the accent colour, level 0..1. A new slide's cues wait for its hold.
+  var cues = {}, beacons = {}, cueSaid = {};
+  api.cue = function (name, fn, o) {
+    o = o || {};
+    if (!/^[\w.-]+$/.test(name || '') || typeof fn !== 'function') { console.warn('[3deck] api.cue(name, fn(level, target), {rate}): bad arguments'); return null; }
+    if (cues[name]) console.warn('[3deck] cue "' + name + '" registered twice; the later one wins');
+    var c = cues[name] = { fn: fn, level: 0, target: 0, rate: o.rate > 0 ? +o.rate : 1.5, done: true };
+    return { level: function () { return c.level; }, target: function () { return c.target; } };
+  };
+  var cueToks = function (el) {
+    return (el.getAttribute('data-cue') || '').trim().split(/\s+/).filter(Boolean).map(function (t) {
+      var m = /^([\w.-]+)(?::(-?\d*\.?\d+))?$/.exec(t);
+      return m ? { name: m[1], v: m[2] == null ? 1 : parseFloat(m[2]) } : { bad: t };
+    });
+  };
+  var cueMap = function (k, all) {
+    var sl = deck.slides[k], out = {}, best = {};
+    if (!sl) return out;
+    var els = (sl.hasAttribute('data-cue') ? [sl] : []).concat([].slice.call(sl.querySelectorAll('[data-cue]')));
+    els.forEach(function (el) {
+      var r = 0, shown = true;
+      for (var e = el; e && e !== sl.parentNode; e = e.parentElement) {
+        if (e.hasAttribute('data-step')) { r = Math.max(r, e._step || 0); if (!e.classList.contains('shown')) shown = false; }
+      }
+      if (!shown && !all) return;
+      cueToks(el).forEach(function (t) { if (!t.bad && (!(t.name in best) || r >= best[t.name])) { best[t.name] = r; out[t.name] = t.v; } });
+    });
+    return out;
+  };
+  var RING = null, BV = new THREE.Vector3();
+  var beacon = function (p) {
+    RING = RING || radialTex([[0, 0], [0.7, 0], [0.8, 1], [0.9, 0], [1, 0]]);
+    var col = new THREE.Color(api.look.accent);
+    var halo = api.glow(col, 1, 0), ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: RING, color: col, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+    [halo, ring].forEach(function (s) { s.material.depthTest = false; s.renderOrder = 50; s.visible = false; s.userData.d3motion = 'cue'; scene.add(s); });
+    return { p: p, halo: halo, ring: ring, level: 0, target: 0 };
+  };
+  // keep: names in map keep their target and the rest go to 0 (a slide is leaving; the next one waits for its hold)
+  var cueSet = function (map, keep) {
+    var pts = api.points || {};
+    Object.keys(map).forEach(function (n) { if (!cues[n] && pts[n] && !beacons[n]) beacons[n] = beacon(pts[n]); });
+    var put = function (c, n, v) { var t = n in map ? v(map[n]) : 0; if (keep && n in map) return; if (c.target !== t) { c.target = t; c.done = false; } };
+    Object.keys(cues).forEach(function (n) { put(cues[n], n, function (v) { return v; }); });
+    Object.keys(beacons).forEach(function (n) { put(beacons[n], n, function (v) { return Math.max(0, Math.min(1, v)); }); });
+    dirty = true;
+  };
+  var toward = function (c, rate, dt) {
+    var s = motion ? rate * dt : Infinity, d = c.target - c.level;
+    c.level = Math.abs(d) <= s ? c.target : c.level + (d > 0 ? s : -s);
+    c.done = c.level === c.target;
+  };
+  var cueTick = function (dt) {
+    var busy = false;
+    Object.keys(cues).forEach(function (n) {
+      var c = cues[n];
+      if (c.done) return;
+      toward(c, c.rate, dt);
+      try { c.fn(c.level, c.target); } catch (e) { if (!cueSaid[n]) { cueSaid[n] = 1; console.error('[3deck] cue "' + n + '" failed', e); } c.done = true; }
+      busy = true;
+    });
+    Object.keys(beacons).forEach(function (n) {
+      var b = beacons[n];
+      if (!b.done) { toward(b, 2.5, dt); busy = true; }
+      var on = b.level > 0.002;
+      b.halo.visible = b.ring.visible = on;
+      if (!on) return;
+      var p = b.p;
+      if (p.obj) { p.obj.updateWorldMatrix(true, false); BV.copy(p.local || BV.set(0, 0, 0)).applyMatrix4(p.obj.matrixWorld); } else BV.copy(p.v);
+      // a steady size on screen at any distance, never smaller than the thing it marks
+      var s = Math.max(p.r * 2.6, BV.distanceTo(cam.position) * 0.06);
+      b.halo.position.copy(BV); b.ring.position.copy(BV);
+      b.halo.scale.set(s * 1.7, s * 1.7, 1); b.ring.scale.set(s, s, 1);
+      b.halo.material.opacity = 0.5 * b.level; b.ring.material.opacity = 0.95 * b.level;
+    });
+    return busy;
+  };
+
   var S;
   try { S = window.D3SCENE(THREE, api) || {}; } catch (e) { console.error('[3deck] scene failed', e); canvas.remove(); return fail('scene error'); }
   // every texture the scene made gets anisotropic filtering and mipmaps: a stripe, a road marking or a window grid seen at a
@@ -514,6 +597,7 @@
       s.base = cur.base || cur;
       apply(s); moving = true;
     }
+    if (cueTick(dt)) anim = true;
     if (api.onFrame) for (var f = 0; f < api.onFrame.length; f++) if (api.onFrame[f](dt, cur, !!job, prog)) anim = true;
     if (moving || anim || dirty) {
       if (api.beforeRender) for (var r = 0; r < api.beforeRender.length; r++) api.beforeRender[r](renderer, scene, cam);
@@ -559,6 +643,14 @@
     if (dur) d.hold = Math.max(d.hold || 0, Math.round(dur * (dis ? 0.6 : 0.75)));
     hud(d.to);
   });
+  // cues (after the listener above, which sets the hold): names the next slide does not use fade now, its own wait for the hold
+  var cueTok = 0;
+  document.addEventListener('deck:before', function (e) {
+    var d = e.detail, tok = ++cueTok;
+    cueSet(cueMap(d.to, true), true);
+    setTimeout(function () { if (tok === cueTok) cueSet(cueMap(deck.index(), false)); }, reduce ? 0 : d.hold || 0);
+  });
+  document.addEventListener('deck:step', function () { ++cueTok; cueSet(cueMap(deck.index(), false)); });
 
   // --- HUD: which zone we are in ---
   var rail = document.createElement('div');
@@ -597,9 +689,11 @@
   // --- hooks for verify.mjs and for screenshots ---
   window.__3deck = {
     ok: true,
-    v: 4,   // engine hook level; verify.mjs refuses a build whose engine is older than it expects (bump with every new hook it uses)
+    v: 5,   // engine hook level; verify.mjs refuses a build whose engine is older than it expects (bump with every new hook it uses)
     at: at,
     zones: api.zones,
+    // verify.mjs cue: the names a scene registered, the points it pinned, and every cue's level now
+    cues: function () { var lv = {}; Object.keys(cues).forEach(function (n) { lv[n] = cues[n].level; }); Object.keys(beacons).forEach(function (n) { lv[n] = beacons[n].level; }); return { cues: Object.keys(cues), points: Object.keys(api.points || {}), level: lv }; },
     state: function () { return { ok: true, moving: !!job, frozen: !!frozen, index: deck.index(), cam: cur.base || cur }; },
     view: function (k) { return norm(S.view(at[k])); },
     // freeze the camera part-way between two slides' views (t: 0..1), for filmstrips

@@ -60,6 +60,12 @@
   html.d3 .d3-call.card { max-width: 280px; padding: 12px 16px; }
   html.d3 .d3-call.card p, html.d3 .d3-call.col ul { font-size: 15px; line-height: 1.45; }
   html.d3 .d3-call.card h3 { font-size: 18px; margin-bottom: 6px; }
+  /* a chart page: the table is the source; 3deck draws it as a chart (data-chart) */
+  .chart { padding: 20px 26px 16px; }
+  .chart table { border-collapse: collapse; font-size: 18px; width: 100%; }
+  .chart th, .chart td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); }
+  .chart th { color: var(--mute); font-weight: 500; font-size: 15px; }
+  .src { font-size: 13px; color: var(--mute); margin-top: 10px; letter-spacing: .04em; }
   /* without 3deck the slides just stack; the runtime takes over when it is present */
   html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
 </style>
@@ -85,10 +91,10 @@
   </section>
   <section class="slide" data-chapter="太阳">
     <h2>阳光照在太阳能板上，就能变成电</h2>
-<div class="glass card" data-at="sunlight"><h3>阳光照下来</h3><p>白天</p></div>
-<div class="glass card" data-step="1" data-at="panel"><h3>太阳能板接住阳光</h3><p>板子里的材料会产生电</p></div>
-<div class="glass card" data-step="2" data-at="cable"><h3>电流进电线</h3><p>送到家里和电池</p></div>
-<div class="glass card" data-step="3" data-at="inverter"><h3>阴天也有一点</h3><p>但会少一些</p></div>
+<div class="glass card" data-at="sunlight" data-cue="solar:0.5"><h3>阳光照下来</h3><p>白天</p></div>
+<div class="glass card" data-step="1" data-at="panel" data-cue="solar:1"><h3>太阳能板接住阳光</h3><p>板子里的材料会产生电</p></div>
+<div class="glass card" data-step="2" data-at="cable" data-cue="solar:2"><h3>电流进电线</h3><p>送到家里和电池</p></div>
+<div class="glass card" data-step="3" data-at="inverter" data-cue="solar:1.5"><h3>阴天也有一点</h3><p>但会少一些</p></div>
     <div class="foot">02 太阳</div>
   </section>
   <section class="slide" data-chapter="太阳">
@@ -123,6 +129,22 @@
 <div class="glass note" data-step="3" data-at="washing">晴天把衣服晾在外面，不用烘干机</div>
 <div class="glass note" data-step="4" data-at="jobs">把用电的活儿安排在白天</div>
     <div class="foot">05 省着用</div>
+  </section>
+  <section class="slide" data-chapter="整座岛">
+    <h2>一年里，小岛的电从四个地方来</h2>
+    <div class="glass chart" style="width:560px">
+      <table data-chart="share" data-h="230">
+        <thead><tr><th>来源</th><th>一年中的占比</th></tr></thead>
+        <tbody>
+          <tr data-cue="rotor" data-color="#8FD3C0"><td>风</td><td>45%</td></tr>
+          <tr data-step="1" data-cue="panels" data-color="#F6C94A"><td>太阳</td><td>30%</td></tr>
+          <tr data-step="2" data-cue="jetty" data-color="#6FA8DC"><td>海</td><td>15%</td></tr>
+          <tr data-step="3" data-cue="generator" data-color="#B9B4D6"><td>备用发电机</td><td>10%</td></tr>
+        </tbody>
+      </table>
+      <p class="src">示例数字：一座多风的小岛</p>
+    </div>
+    <div class="foot">06 整座岛</div>
   </section>
   <section class="slide end" data-name="结尾">
     <h1>风、太阳、海，<br>加上一块电池</h1>

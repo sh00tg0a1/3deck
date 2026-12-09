@@ -273,6 +273,23 @@ For a slide whose `data-at` elements point at these:
 - **Per frame.** `api.onFrame` is a list of callbacks `(dt, cam, moving, progress)`; return `true` to force a render when motion is off.
 - **Hidden when.** A surface's content is hidden when the surface faces away, is off screen or under about 4% of the frame; a callout when its point is behind the camera or off screen, its slide's pins are small on screen, or its slide is off (labels fade and their leaders draw back to the pin as the slide leaves).
 
+## Cues: the deck's words drive the scene
+
+```js
+// route 0..4: the water's route lights up stop by stop
+var cue = api.cue && api.cue('route', function (level, target) {
+  stops.forEach(function (m, s) { m.uniforms.uFill.value = Math.max(0, Math.min(1, level - s)); });
+}, { rate: 1.4 });
+```
+
+A deck element with `data-cue="route:3"` sets the cue's target while it shows (deck-format.md). The engine moves `level` linearly toward the target (`rate` units per second, default 1.5; at once with motion off) and calls `fn(level, target)` on every frame while it changes, then stops calling. A name the slide does not show goes back to 0, so **level 0 must be the scene as built**. The handle returned has `level()` and `target()` for a scene `tick` that needs them.
+
+- **Name and range.** Pick names for what the words talk about (`storm`, `route`, `solar`), document each in the scene's file header with its range and what each value shows. Negative values are fine (`storm` −1 is a drizzle).
+- **What a cue may change.** Uniforms, opacities, visibility, colours, a light's intensity: the state of things already in the scene. Build everything at load; a cue never creates objects or loads anything.
+- **Motion.** A cue that sets something moving (beads of current along a cable) moves it with `api.motion.each`, so M and reduced motion freeze it, and tags its group `userData.d3motion = 'cue'` so verify `calm` does not count it. Shader flow along a thin line is small motion (`// lint: small`).
+- **Points as cues.** Every point is already a cue: `data-cue="rotor"` lights a beacon on it and frames it. Register a cue of your own only for a change that is more than marking a thing.
+- **Readable at rest.** The change must read in a still frame (brighter, denser, lit) and must not be the only place the information lives: the words on the slide say it too.
+
 ## Don't
 
 - Load external models, textures, fonts or network resources. The result must play offline.

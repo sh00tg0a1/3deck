@@ -361,12 +361,13 @@ const build = (cfg, cfgDir, v) => {
   for (const w of warnings) console.log('build: lint warning:', w);
   if (errors.length) die('the scene has problems that break on real GPUs or offline (references/pitfalls.md):\n  ' + errors.join('\n  '));
   const sceneSrc = readText(sceneFile);
-  const css = ['runtime.css', 'stage.css', 'anchor.css'].map(f => readText(path.join(ENGINE, f))).join('');
-  const vars = `:root{--d3-bg:${get(look, 'bg', '#04060A')};--d3-accent:${get(look, 'accent', '#4FD8FF')}}`;
+  const css = ['runtime.css', 'stage.css', 'anchor.css', 'chart.css'].map(f => readText(path.join(ENGINE, f))).join('');
+  const vars = `:root{--d3-bg:${get(look, 'bg', '#04060A')};--d3-accent:${get(look, 'accent', '#4FD8FF')};--d3-accent2:${get(look, 'accent2', '#3BE0A0')};--d3-dim:${get(look, 'dim', '#8FA3B8')}}`;
   const theme = get(look, 'theme', 'dark');
   let js = [
     'window.__3DECK__ = ' + dumps(runtimeCfg) + ';',
     readText(path.join(VENDOR, 'three.min.js')),
+    readText(path.join(ENGINE, 'chart.js')),     // before runtime.js: it wraps chart tables so the runtime sees one block
     readText(path.join(ENGINE, 'runtime.js')),
     readText(path.join(ENGINE, 'kit.js')),
     sceneSrc,

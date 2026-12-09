@@ -167,6 +167,12 @@ With `"text": "world"`, also show a placement table: one row per content page, w
   
   Mix them with the boards and screens. A talk whose pages all sit on one kind of thing looks like one slide repeated.
 - A page that talks about nothing visible keeps a floating panel, or leans back (`data-lean`); say why in the table.
+- Look for pages that a still slide cannot do as well, and note them in the Carrier column:
+  - numbers over time or across a few categories → a chart that grows with the steps (`table[data-chart]`: bar, line, share);
+  - words about something the scene can show changing → a cue (`data-cue`): the rain gets heavier with the 20:00 bar, the water's route lights up stop by stop, current runs along a cable (each scene lists its cues in its file header);
+  - a chart row or a list item about one object → that object's point as the cue: a beacon lights on it and the camera keeps it in view.
+
+  A chart page that is not in the flat deck yet is new content: propose it with the user's own numbers (or say plainly that the numbers are an example) and write it into the flat deck only once the user agrees.
 - Ask: "Does each page sit on the right thing?"
 
 Write `zones`, `order` and `renumber`, then set `wizard.step = 4`.
@@ -206,6 +212,7 @@ Write `zones`, `order` and `renumber`, then set `wizard.step = 4`.
        </div>
      </section>
      ```
+   - **Charts and cues** (both modes): mark the table with `data-chart` and the elements with `data-cue`; structure, not words (`references/deck-format.md`). A new metaphor registers its cues with `api.cue` (`references/scene-contract.md`). In the samples, step through a chart page and a cue page and look at each step.
    - **With `"text": "float"`:** offer anchors on a few pages where they read naturally. Good candidates:
      - a quote or a principle → a book or a painting
      - a plan or a list → a whiteboard
@@ -299,7 +306,7 @@ Every script runs on Node.js 22+ and needs no packages; `verify.mjs` also needs 
 | `scripts/build.mjs` | flat deck + engine + scene → one HTML file (runs `lint.mjs` on the scene) |
 | `scripts/lint.mjs` | static checks on scene code for known pitfalls |
 | `scripts/verify.mjs` | verify in Chrome and take screenshots; writes `sheet.png` and `report.json` |
-| `assets/engine/` | slide runtime and text motion (`runtime.*`), 3D stage (`stage.*`), element kit and bounded motion (`kit.js`), content on scene objects (`anchor.*`), rooms built from a description (`space.js`, its catalog `space.json`) |
+| `assets/engine/` | slide runtime and text motion (`runtime.*`), charts drawn from tables (`chart.*`), 3D stage and cues (`stage.*`), element kit and bounded motion (`kit.js`), content on scene objects (`anchor.*`), rooms built from a description (`space.js`, its catalog `space.json`) |
 | `assets/scenes/` | ready-made scenes: `tower`, `deepspace`, `meadow`, `rain`, `toon` (and the older studio `interior`; prefer a space for rooms); `_template.js` starts a new one |
 | `assets/deck-starter.html` | starting style for a flat deck |
 | `references/deck-format.md` | the flat deck format and how to import |

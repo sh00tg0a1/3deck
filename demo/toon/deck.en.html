@@ -60,6 +60,12 @@
   html.d3 .d3-call.card { max-width: 280px; padding: 12px 16px; }
   html.d3 .d3-call.card p, html.d3 .d3-call.col ul { font-size: 15px; line-height: 1.45; }
   html.d3 .d3-call.card h3 { font-size: 18px; margin-bottom: 6px; }
+  /* a chart page: the table is the source; 3deck draws it as a chart (data-chart) */
+  .chart { padding: 20px 26px 16px; }
+  .chart table { border-collapse: collapse; font-size: 18px; width: 100%; }
+  .chart th, .chart td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); }
+  .chart th { color: var(--mute); font-weight: 500; font-size: 15px; }
+  .src { font-size: 13px; color: var(--mute); margin-top: 10px; letter-spacing: .04em; }
   /* without 3deck the slides just stack; the runtime takes over when it is present */
   html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
 </style>
@@ -85,10 +91,10 @@
   </section>
   <section class="slide" data-chapter="Sun">
     <h2>Sunlight on a solar panel turns into electricity</h2>
-<div class="glass card" data-at="sunlight"><h3>Sunlight arrives</h3><p>daytime</p></div>
-<div class="glass card" data-step="1" data-at="panel"><h3>The panel catches it</h3><p>special material makes electricity</p></div>
-<div class="glass card" data-step="2" data-at="cable"><h3>Power flows into wires</h3><p>to homes and batteries</p></div>
-<div class="glass card" data-step="3" data-at="inverter"><h3>Cloudy days still help</h3><p>just a little less</p></div>
+<div class="glass card" data-at="sunlight" data-cue="solar:0.5"><h3>Sunlight arrives</h3><p>daytime</p></div>
+<div class="glass card" data-step="1" data-at="panel" data-cue="solar:1"><h3>The panel catches it</h3><p>special material makes electricity</p></div>
+<div class="glass card" data-step="2" data-at="cable" data-cue="solar:2"><h3>Power flows into wires</h3><p>to homes and batteries</p></div>
+<div class="glass card" data-step="3" data-at="inverter" data-cue="solar:1.5"><h3>Cloudy days still help</h3><p>just a little less</p></div>
     <div class="foot">02 Sun</div>
   </section>
   <section class="slide" data-chapter="Sun">
@@ -123,6 +129,22 @@
 <div class="glass note" data-step="3" data-at="washing">Dry clothes outside on sunny days</div>
 <div class="glass note" data-step="4" data-at="jobs">Do power-hungry jobs in the daytime</div>
     <div class="foot">05 Using less</div>
+  </section>
+  <section class="slide" data-chapter="The whole island">
+    <h2>Over a year, the island’s power comes from four places</h2>
+    <div class="glass chart" style="width:560px">
+      <table data-chart="share" data-h="230">
+        <thead><tr><th>Source</th><th>Share of the year</th></tr></thead>
+        <tbody>
+          <tr data-cue="rotor" data-color="#8FD3C0"><td>Wind</td><td>45%</td></tr>
+          <tr data-step="1" data-cue="panels" data-color="#F6C94A"><td>Sun</td><td>30%</td></tr>
+          <tr data-step="2" data-cue="jetty" data-color="#6FA8DC"><td>The sea</td><td>15%</td></tr>
+          <tr data-step="3" data-cue="generator" data-color="#B9B4D6"><td>Backup generator</td><td>10%</td></tr>
+        </tbody>
+      </table>
+      <p class="src">Example figures for a windy island</p>
+    </div>
+    <div class="foot">06 The whole island</div>
   </section>
   <section class="slide end" data-name="End">
     <h1>Wind, sun, sea,<br>and a battery</h1>

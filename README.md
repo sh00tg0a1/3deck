@@ -20,6 +20,7 @@ The result is one HTML file that plays offline and falls back to the flat deck w
 
 - **It starts from your deck.** HTML, PPTX or an outline. Words, slide order and build steps stay as they are. Before delivery every slide's text is compared with the original, and a single changed character fails the check.
 - **The words live where they belong.** You choose. In the scene: each page's words sit on the thing the page talks about (alerts on the public screen above a bus stop, rules in an open book, a callout pinned to a drain grate) and the camera looks at it. A page on a screen or a board is a thing in the world: it is shot with its surroundings, it keeps showing its words as the camera passes, and rain or people in front of it pass over the words. Words can also be painted on the ground, written across the sky, or lean back and slide in like an opening crawl. Or floating: the words stay on translucent panels and the scene is the stage behind them.
+- **Charts and words that move the world.** A table becomes a chart that grows with each press (bar, line or share), and a page's words can drive the scene: the rain gets heavier with the 20:00 bar, the water's route lights up stop by stop, a chart row lights the wind turbine it is about.
 - **A scene that fits your content.** Pick a ready-made scene, or name none: the agent writes a few lines describing a room, a garden, a park or a street, one corner per chapter, and the engine builds it. No scene code.
 - **A calm camera.** Moves turn and travel within comfort limits, long hops fade out and in instead of flying, and the text waits until the camera has arrived. Ambient motion is clamped, so nothing shakes.
 - **Built from a kit.** Lamps, windows, screens, solar arrays, wind turbines, trees, signs, books and people come from one element kit with one lighting formula, so a new scene looks right even when a smaller model writes it.
@@ -28,6 +29,7 @@ The result is one HTML file that plays offline and falls back to the flat deck w
   - the text against the original, every slide and build step, rapid key presses, WebGL switched off, one offline file
   - that nothing shakes or flickers, the subject isn't hidden behind text, the camera doesn't pass through walls or move too fast
   - that text placed in the scene is big enough to read, and that a page on a screen or board is shot in its surroundings with nothing standing in front of its words
+  - that every chart drew and every cue names something the scene has
 
 ## Requirements
 
