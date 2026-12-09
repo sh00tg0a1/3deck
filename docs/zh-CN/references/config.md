@@ -39,9 +39,9 @@
 | `text` | 文字放在哪里：`"world"`（放在页面所讲的物件上，通过 `data-on` 表面和 `data-at` 引线标注）或 `"float"`（场景前方的玻璃面板）。在第 2 步询问；`"scene": "space"` 时默认为 `"world"`（空间就是为承载页面而搭的），其他情况默认为 `"float"`。使用 `"world"` 时，`verify.mjs` 会列出仍然浮动的内容页 |
 | `rail` | 是否在右侧显示分区导轨。默认 true |
 | `variants` | 一份平面版可以出几个 3D 版本。变体可以覆盖 `source`、`scene`、`look`、`zones`、`order`、`renumber`、`out` 和 `title_suffix` |
-| `scene` | 在第 2 步选定的场景：`space` 表示由 `space` 描述搭出的房间，`builtin:<name>` 表示 skill 自带的场景，否则写场景文件的相对路径。`outline.py --init` 把它留空，设好之前 `build.py` 会停下。在顶层设一次；`variants[].scene` 只对一个变体覆盖它 |
-| `space` | `"scene": "space"` 用的地点（一个房间或一处室外场地）：`room`、`light`，以及每个分区一个站点和它的物品（见 [`space.md`](space.md)）。变体可以覆盖它。`build.py --names` 会列出它提供的名字 |
+| `scene` | 在第 2 步选定的场景：`space` 表示由 `space` 描述搭出的房间，`builtin:<name>` 表示 skill 自带的场景，否则写场景文件的相对路径。`outline.mjs --init` 把它留空，设好之前 `build.mjs` 会停下。在顶层设一次；`variants[].scene` 只对一个变体覆盖它 |
+| `space` | `"scene": "space"` 用的地点（一个房间或一处室外场地）：`room`、`light`，以及每个分区一个站点和它的物品（见 [`space.md`](space.md)）。变体可以覆盖它。`build.mjs --names` 会列出它提供的名字 |
 | `strip_scripts` | 可选。为 true 时，删掉平面版里所有的 `<script>` |
 | `wizard` | 向导状态：已走到的 `step`，以及 `notes`，用用户自己的话记录范围和品味上的决定 |
 
-用 `python3 scripts/build.py 3deck.json` 构建所有变体，或者用 `--only <name>` 只构建一个。每个变体写到它的 `out`，相对于 `3deck.json`（默认是 `build/<name>.html`）；有交付路径时，把 `out` 设为交付路径。
+用 `node scripts/build.mjs 3deck.json` 构建所有变体，或者用 `--only <name>` 只构建一个。每个变体写到它的 `out`，相对于 `3deck.json`（默认是 `build/<name>.html`）；有交付路径时，把 `out` 设为交付路径。

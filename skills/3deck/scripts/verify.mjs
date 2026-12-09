@@ -569,7 +569,7 @@ try {
     cfg: window.__3DECK__, v: window.__3deck && window.__3deck.v, zones: window.__3deck && window.__3deck.zones ? window.__3deck.zones.map(z => ({ label: z.label })) : [], steps: deck.slides.map(s => s._max), at: window.__3deck && window.__3deck.at })`);
 
   if (meta.ok3d && (meta.v || 0) < ENGINE) {
-    check('engine', false, `this build is older than verify.mjs (engine level ${meta.v || 0}, needs ${ENGINE}); rebuild it with build.py`);
+    check('engine', false, `this build is older than verify.mjs (engine level ${meta.v || 0}, needs ${ENGINE}); rebuild it with build.mjs`);
     throw new Error('__only');
   }
   if (only) { await visual(meta, null); throw new Error('__only'); }

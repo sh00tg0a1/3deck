@@ -67,7 +67,7 @@ Both stay real text: selectable, crisp and counted by the text check. In the fla
 The rule for authors: **wrap the slide's title and content in the `data-on` element.** The camera flies to face the named surface and the content rides on it: small and angled at first, then flat and large.
 
 - Put `data-on` on a direct child of the `<section>`, wrapping the title and the content. Leave the slide's footer line (`.foot`) outside it. Nothing else is needed: no width, no height. A card grid or a list goes inside as it is.
-- One page per carrier: two pages cannot share a name (`build.py` stops). Give the room or the scene a carrier for each page.
+- One page per carrier: two pages cannot share a name (`build.mjs` stops). Give the room or the scene a carrier for each page.
 - The engine fits the *content*, not the box: it reflows the element to the surface's aspect (it picks the width) and maps the real extent of the content, build steps included so nothing jumps, onto the surface as large as it fits, centred. Text is never stretched and never scaled past twice its authored size. Authors who really want their own box write `data-fit="box"`.
 - The ink follows the surface: a pale face gets dark ink, a dark face gets light ink. The glass panel (background, blur, border, shadow) is removed from the element and from nested blurred panels. Layout inside the element stays as written.
 - A book has two pages. `data-on="book"` means the whole spread: the content flows from the left page to the right page, as columns. `data-on="book.R"` is the right page alone; if its text would come out too small the engine moves it to the spread by itself.
@@ -128,7 +128,7 @@ The goal is to change the structure and not one word:
 5. Check the text:
 
 ```bash
-python3 scripts/outline.py original.html --diff flat.html
+node scripts/outline.mjs original.html --diff flat.html
 ```
 
 It must print `same text`. If not, look at each difference: removed navigation text ("Previous", "1/20") is fine; changed body text must be fixed.

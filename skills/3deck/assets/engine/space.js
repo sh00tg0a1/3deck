@@ -9,7 +9,7 @@
  * One station per zone, in zone order, along the back wall of one long room. The builder places every item, keeps the
  * camera inside the room, frames each page, and registers each item's name as a point (data-at) and, for carriers
  * (display, board, poster, book), as a surface (data-on). The catalog of items, their slots, options and the names
- * they offer is engine/space.json; build.py checks a description against it and passes the names the deck uses in
+ * they offer is engine/space.json; build.mjs checks a description against it and passes the names the deck uses in
  * space.used, so a carrier the deck does not use shows its own content instead of a blank face.
  *
  * Static furniture is merged into one mesh per material; one spot light casts the shadows and follows the camera;

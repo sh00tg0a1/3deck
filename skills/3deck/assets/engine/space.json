@@ -1,5 +1,5 @@
 {
-  "about": "The catalog of the space builder (engine/space.js). build.py validates a 3deck.json \"space\" against it and lists the names each item offers; references/space.md documents it for people. A room is indoors or outdoors (\"outdoor\" lists the outdoor ones); an item with \"where\" fits only there, an item without it fits both.",
+  "about": "The catalog of the space builder (engine/space.js). build.mjs validates a 3deck.json \"space\" against it and lists the names each item offers; references/space.md documents it for people. A room is indoors or outdoors (\"outdoor\" lists the outdoor ones); an item with \"where\" fits only there, an item without it fits both.",
   "rooms": {
     "meeting": "a modern meeting room: charcoal walls, walnut slat panels, dark polished floor, linear pendants, a thin LED line along the ceiling",
     "studio": "a warm studio: plaster walls, oak floor, concrete ceiling, warm lamps",

@@ -37,9 +37,9 @@ Lives next to the flat deck. It is both the build config and the wizard's state.
 | `text` | Where the words live: `"world"` (on the objects the pages talk about, through `data-on` surfaces and `data-at` callouts) or `"float"` (glass panels in front of the scene). Asked in step 2; default `"world"` with `"scene": "space"` (a space is built to carry the pages), `"float"` otherwise. With `"world"`, `verify.mjs` lists content pages that still float |
 | `rail` | Show the zone rail on the right. Default true |
 | `variants` | One flat deck can produce several 3D versions. A variant may override `source`, `scene`, `look`, `zones`, `order`, `renumber`, `out` and `title_suffix` |
-| `scene` | The scene, chosen in step 2: `space` for a room built from the `space` description, `builtin:<name>` for a scene shipped with the skill, otherwise a relative path to a scene file. `outline.py --init` leaves it empty and `build.py` stops until it is set. Set it once at the top; `variants[].scene` overrides it for one variant only |
-| `space` | The place for `"scene": "space"` (a room or an outdoor site): `room`, `light` and one station per zone with its items (`references/space.md`). A variant may override it. `build.py --names` lists the names it offers |
+| `scene` | The scene, chosen in step 2: `space` for a room built from the `space` description, `builtin:<name>` for a scene shipped with the skill, otherwise a relative path to a scene file. `outline.mjs --init` leaves it empty and `build.mjs` stops until it is set. Set it once at the top; `variants[].scene` overrides it for one variant only |
+| `space` | The place for `"scene": "space"` (a room or an outdoor site): `room`, `light` and one station per zone with its items (`references/space.md`). A variant may override it. `build.mjs --names` lists the names it offers |
 | `strip_scripts` | Optional. When true, removes every `<script>` from the flat deck |
 | `wizard` | Wizard state: `step` reached, and `notes` with the user's decisions on scope and taste, in their words |
 
-Build every variant with `python3 scripts/build.py 3deck.json`, or one with `--only <name>`. Each goes to its `out`, relative to `3deck.json` (default `build/<name>.html`); set `out` to the delivery path when there is one.
+Build every variant with `node scripts/build.mjs 3deck.json`, or one with `--only <name>`. Each goes to its `out`, relative to `3deck.json` (default `build/<name>.html`); set `out` to the delivery path when there is one.

@@ -42,7 +42,7 @@
 | 用户手上有 | 怎么做 |
 | --- | --- |
 | 3deck 格式的 HTML 演示 | 直接用 |
-| 别的 HTML 演示（reveal.js、手写的等） | 导入。只改结构：包进 `#stage`，每页一个 `section.slide`，加上 `data-chapter`。文字一个字都不动。然后运行 `python3 scripts/outline.py original.html --diff flat.html`，必须输出 `same text`。要删掉原演示自带的翻页脚本，否则两套运行时会抢按键 |
+| 别的 HTML 演示（reveal.js、手写的等） | 导入。只改结构：包进 `#stage`，每页一个 `section.slide`，加上 `data-chapter`。文字一个字都不动。然后运行 `node scripts/outline.mjs original.html --diff flat.html`，必须输出 `same text`。要删掉原演示自带的翻页脚本，否则两套运行时会抢按键 |
 | PPTX | 用 pptx skill 读出每页的文字和图片，仿照 `assets/deck-starter.html` 的样式一页一页重建，文字原样照抄。给用户看几张截图确认 |
 | 大纲、文档，或者只有一个想法 | 先用 `assets/deck-starter.html` 写出平面版，让用户把文字定下来。从第 1 步起，文字冻结 |
 
@@ -54,12 +54,12 @@
 还要问：
 
 - 成品放在哪里；那里已有文件的话，问怎么处理。默认先备份。
-- 用户有没有自己的素材：图片、标志，或者用在幻灯片里的短视频。把它们放在平面版旁边。`build.py` 会把它们嵌进去，因为成品仍是单个文件。素材合计超过几 MB 时要提醒用户。
+- 用户有没有自己的素材：图片、标志，或者用在幻灯片里的短视频。把它们放在平面版旁边。`build.mjs` 会把它们嵌进去，因为成品仍是单个文件。素材合计超过几 MB 时要提醒用户。
 
 ## 第 1 步：章节表
 
 ```bash
-python3 scripts/outline.py <flat.html> --init 3deck.json
+node scripts/outline.mjs <flat.html> --init 3deck.json
 ```
 
 给用户看表：每页的类型（封面、内容页、结尾）、所属章节、分步数和字数。
@@ -154,7 +154,7 @@ python3 scripts/outline.py <flat.html> --init 3deck.json
    - 「顺序变了，只改 3D 版，还是平面版也跟着改？」
 4. 如果顺序变了，而文字里有章节编号（例如「02 原则」），这些编号必须跟着变。这是唯一允许的文字改动。把每处改动写进 `renumber`，格式是 `[old, new]`，`old` 必须在平面版里恰好出现一次；如果是一章的几页共用的页脚，用 `[old, new, count]`。把清单给用户看。
 
-使用 `"text": "world"` 时，还要给用户看一张落位表：每个内容页一行，写明这一页讲的物件和它的载体。对于空间，还要给出各个站点：每个分区里摆哪些物品，以及它们的名字（写好 `space` 之后，运行 `python3 scripts/build.py 3deck.json --names` 会一次列出）。
+使用 `"text": "world"` 时，还要给用户看一张落位表：每个内容页一行，写明这一页讲的物件和它的载体。对于空间，还要给出各个站点：每个分区里摆哪些物品，以及它们的名字（写好 `space` 之后，运行 `node scripts/build.mjs 3deck.json --names` 会一次列出）。
 
 | 页面 | 讲的是 | 载体 |
 | --- | --- | --- |
@@ -191,9 +191,9 @@ python3 scripts/outline.py <flat.html> --init 3deck.json
      - 光晕用 `api.glow` 或 `api.radialTex` 画。
      - 在 `view(at)` 里返回 `subject`。
      - 封闭的场景（街道、房间）要给出 `travel`，让镜头始终在空地里移动。
-     - 新场景文件放在用户的项目里，不要放进这个 skill 的目录。`build.py` 会对它运行 `scripts/lint.py`。
+     - 新场景文件放在用户的项目里，不要放进这个 skill 的目录。`build.mjs` 会对它运行 `scripts/lint.mjs`。
 2. 把内容放进世界里。每种用到的做法各给用户看一张样张。
-   - **使用 `"text": "world"`：** 按第 3 步的落位表来做。在平面版里标 `data-on="<surface>"`（文字放在载体上）和 `data-at="<point>"`（钉在物件上的引线标注）。两者都是结构，不是文字（见 [`references/deck-format.md`](references/deck-format.md)）。空间会提供它的物品名字：先把 `space` 写进 `3deck.json`，再用 `python3 scripts/build.py 3deck.json --names` 列出来。场景则通过 `api.surface` 注册表面、通过 `api.point` 注册点位，满足落位表的需要。两种写法：
+   - **使用 `"text": "world"`：** 按第 3 步的落位表来做。在平面版里标 `data-on="<surface>"`（文字放在载体上）和 `data-at="<point>"`（钉在物件上的引线标注）。两者都是结构，不是文字（见 [`references/deck-format.md`](references/deck-format.md)）。空间会提供它的物品名字：先把 `space` 写进 `3deck.json`，再用 `node scripts/build.mjs 3deck.json --names` 列出来。场景则通过 `api.surface` 注册表面、通过 `api.point` 注册点位，满足落位表的需要。两种写法：
 
      ```html
      <section class="slide" data-chapter="2">
@@ -220,11 +220,11 @@ python3 scripts/outline.py <flat.html> --init 3deck.json
 3. 构建并截图：
 
 ```bash
-python3 scripts/build.py 3deck.json
+node scripts/build.mjs 3deck.json
 node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-verify --shots-only --all
 ```
 
-   `build.py` 把每个变体写到它的 `out`（默认是 `3deck.json` 旁边的 `build/<name>.html`）。`--all` 给每一页截图；不加的话，只拍每个分区的第一页。分步出现的内容按这一页刚开始时的样子显示，所以带 `data-step` 的列表只显示第一项。
+   `build.mjs` 把每个变体写到它的 `out`（默认是 `3deck.json` 旁边的 `build/<name>.html`）。`--all` 给每一页截图；不加的话，只拍每个分区的第一页。分步出现的内容按这一页刚开始时的样子显示，所以带 `data-step` 的列表只显示第一项。
 
 4. 先自己看 `3deck-verify/sheet.png`。总览图只有原尺寸的三分之一，里面的文字看起来总是偏小：文字大小要在全尺寸的 `slide-NN.png` 上判断，或者看 `read` 检查（每个字至少 14 px）。对照 [`references/look.md`](references/look.md) 里的检查表和 [`references/pitfalls.md`](references/pitfalls.md) 里的清单。明显的问题先改掉，再给用户看：
    - 文字压在亮处
@@ -288,7 +288,7 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 - **一个字都不改。** 3D 版只是给同样的内容换一个舞台。改了文字，平面版和 3D 版就对不上，用户也没法再信任这次构建。唯一的例外是 `renumber`，而且清单要给用户看。`text` 检查会强制这一点。
 - **细节放在地标上，其他地方克制。** 每个分区一个地标，细节做进地标里。不要到处撒小道具。不要有游戏感：不弹跳、不闪烁、不撒彩带。
 - **文字始终读得清。** 主体保持在中线偏右（`fx` ≈ 0.72），文字后面的区域保持安静。明亮的场景要在文字后面放半透明面板。
-- **永远只有一个 HTML 文件。** 交付物是单个自包含的 `.html`：旁边没有文件夹，没有外部模型、贴图、字体或网络资源。每种语言或变体各自是一个完整的文件。`build.py` 拒绝网络资源和缺失的引用，播放时只要文件发出了任何请求，`single` 检查就会失败。如果用户的演示引用了网络字体或 CDN 脚本，问用户是内嵌一份本地副本，还是去掉。
+- **永远只有一个 HTML 文件。** 交付物是单个自包含的 `.html`：旁边没有文件夹，没有外部模型、贴图、字体或网络资源。每种语言或变体各自是一个完整的文件。`build.mjs` 拒绝网络资源和缺失的引用，播放时只要文件发出了任何请求，`single` 检查就会失败。如果用户的演示引用了网络字体或 CDN 脚本，问用户是内嵌一份本地副本，还是去掉。
 - **先用引擎，再考虑自己写。**
   - 套件元素、`api.motion`、`api.glow` 和 `api.radialTex` 已经把比例、光线和运动处理好了。抖动、斑点和认不出的物体，都出自手工做的替代品。
   - 看到不对劲的地方，先查 [`references/pitfalls.md`](references/pitfalls.md)，不要自己发明修法。
@@ -297,11 +297,13 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 
 ## 文件
 
+所有脚本都在 Node.js 22+ 上运行，不需要装任何包；`verify.mjs` 另外需要 Chrome 或 Chromium。
+
 | 路径 | 用途 |
 | --- | --- |
-| [`scripts/outline.py`](../../skills/3deck/scripts/outline.py) | 章节表、`3deck.json` 草稿、比对两份演示的文字 |
-| [`scripts/build.py`](../../skills/3deck/scripts/build.py) | 平面版 + 引擎 + 场景 → 单个 HTML 文件（对场景运行 `lint.py`） |
-| [`scripts/lint.py`](../../skills/3deck/scripts/lint.py) | 对场景代码做静态检查，找出已知的坑 |
+| [`scripts/outline.mjs`](../../skills/3deck/scripts/outline.mjs) | 章节表、`3deck.json` 草稿、比对两份演示的文字 |
+| [`scripts/build.mjs`](../../skills/3deck/scripts/build.mjs) | 平面版 + 引擎 + 场景 → 单个 HTML 文件（对场景运行 `lint.mjs`） |
+| [`scripts/lint.mjs`](../../skills/3deck/scripts/lint.mjs) | 对场景代码做静态检查，找出已知的坑 |
 | [`scripts/verify.mjs`](../../skills/3deck/scripts/verify.mjs) | 在 Chrome 里验收并截图，写出 `sheet.png` 和 `report.json` |
 | [`assets/engine/`](../../skills/3deck/assets/engine/) | 翻页运行时和文字动效（`runtime.*`）、3D 舞台（`stage.*`）、元素套件和有界运动（`kit.js`）、场景物体上的内容（`anchor.*`）、由描述搭出的房间（`space.js`，目录在 `space.json`） |
 | [`assets/scenes/`](../../skills/3deck/assets/scenes/) | 现成场景：`tower`、`deepspace`、`meadow`、`rain`、`toon`（以及较早的工作室 `interior`；房间优先用空间）；`_template.js` 用来新做一个 |

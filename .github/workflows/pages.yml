@@ -20,18 +20,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
       - name: Build the demos
         run: |
           set -e
-          python3 site/make.py _site
+          node site/make.mjs _site
           for cfg in demo/*/3deck.json; do
             dir=$(dirname "$cfg"); name=$(basename "$dir")
-            python3 skills/3deck/scripts/build.py "$cfg"
+            node skills/3deck/scripts/build.mjs "$cfg"
             mkdir -p "_site/demo/$name"
             cp "$dir"/build/*.html "_site/demo/$name/"
           done
           # every page is one self-contained HTML file
-          python3 -c "import sys; sys.path.insert(0, 'skills/3deck/scripts'); import build; [build.check_single_file(open(f, encoding='utf-8').read()) for f in sys.argv[1:]]" $(find _site -name '*.html')
+          node skills/3deck/scripts/build.mjs --check $(find _site -name '*.html')
           find _site -type f | sort
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

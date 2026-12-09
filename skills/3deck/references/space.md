@@ -6,7 +6,7 @@ When the talk happens in one place, indoors or outdoors, describe the place in `
 - the camera for every page, kept inside the room
 - the names the deck points at
 
-`build.py` checks the description against the catalog (`assets/engine/space.json`) and stops when the deck names something the room does not have.
+`build.mjs` checks the description against the catalog (`assets/engine/space.json`) and stops when the deck names something the room does not have.
 
 Use it for meeting rooms, studios, offices, classrooms and labs, and outdoors for garden plots, parks and street fronts: any talk whose things stand along a wall, a fence or a row of shops. For journeys, weather and other worlds (a flooded street in the rain, a route through space), use a ready-made scene (`references/metaphors.md`).
 
@@ -56,7 +56,7 @@ Slot says where an item stands:
 - **front**: stands in front of the wall or the edge, toward the camera. A front item never stands in front of a carrier with a page on it: it moves to the side (except a table turned head-on to its screen).
 - **sky**: above the station, behind the edge (outdoors only); it takes no room on the ground.
 
-Some items belong indoors and some outdoors; `build.py` stops on a mismatch and names the item to use instead.
+Some items belong indoors and some outdoors; `build.mjs` stops on a mismatch and names the item to use instead.
 
 | Item | Slot | Carries a page (`data-on`) | Points (`data-at`) | Options |
 | --- | --- | --- | --- | --- |
@@ -93,7 +93,7 @@ Those are indoor items, except `poster`, `plant`, `person` and `floor`, which go
 | `flowers` | front | no | `name` | a flower border |
 | `sky` | sky | yes (words in the sky) | `name` | `w` (default 10). Written large across the sky above the station, behind the edge, read from the path looking up; soft light at night and dusk, deep blue ink by day. Takes no room on the ground; tall trees in front of it are left out. `garden` and `park` only |
 
-`python3 scripts/build.py 3deck.json --names` lists every name the room offers, station by station.
+`node scripts/build.mjs 3deck.json --names` lists every name the room offers, station by station.
 
 ## From the content to the place
 
@@ -126,13 +126,13 @@ Do this in wizard step 2 when the user names no scene. Use the user's language f
      - outdoors, a meeting or a plan made together: a `picnic` table with `papers`
    - A thing that is in the room but not on a page (a shelf, a plant) is scenery. At most one per station.
 4. **Keep each station small:** one main item, and one or two beside it. A station with five items is too wide for the camera to show well. Two pages of words in one zone means two carriers at that station, and at most one more thing beside them.
-5. **Vary the carriers.** Pages that all sit on the same kind of carrier look like one slide repeated, however good each is. Mix kinds across the talk: indoors a whiteboard, a display, a mobile board (`"stand": true`), a glass board, a poster, words on the floor; outdoors a notice board, an A-frame (`"style": "aframe"`), a post sign, words on the ground, words in the sky. The cover, the end and a page with nothing to sit on can lean back (`data-lean`, `references/deck-format.md`). A page about things you can see (a plot, a tap, a bed of herbs) is better as callouts on those things than as a list on a board. `build.py` notes three in a row of the same kind.
+5. **Vary the carriers.** Pages that all sit on the same kind of carrier look like one slide repeated, however good each is. Mix kinds across the talk: indoors a whiteboard, a display, a mobile board (`"stand": true`), a glass board, a poster, words on the floor; outdoors a notice board, an A-frame (`"style": "aframe"`), a post sign, words on the ground, words in the sky. The cover, the end and a page with nothing to sit on can lean back (`data-lean`, `references/deck-format.md`). A page about things you can see (a plot, a tap, a bed of herbs) is better as callouts on those things than as a list on a board. `build.mjs` notes three in a row of the same kind.
 6. **Name items after what they hold in the talk** (`rules`, `timeline`, `causes`), not after their type. Then the deck reads clearly: `data-on="timeline"`.
 7. **Mark the deck:**
    - `data-on="<carrier>"` on the wrapper of a page of words
    - `data-at="<name>"` or `"<name>.<part>"` on each callout (`references/deck-format.md`)
    
-   Write `space` into `3deck.json` first; then `build.py 3deck.json --names` lists every name it offers. Then build. A name the room lacks stops the build with the closest names it has.
+   Write `space` into `3deck.json` first; then `build.mjs 3deck.json --names` lists every name it offers. Then build. A name the room lacks stops the build with the closest names it has.
 
 Show the user the result as a table (station, items, what each page sits on) before building. Then show screenshots.
 

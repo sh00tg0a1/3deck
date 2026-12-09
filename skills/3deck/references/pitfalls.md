@@ -5,7 +5,7 @@ Failures that real builds have hit, with what prevents each one. Read this befor
 The order of defence:
 
 1. The engine or the kit makes the mistake hard to make.
-2. `lint.py`, which `build.py` runs, refuses the code pattern.
+2. `lint.mjs`, which `build.mjs` runs, refuses the code pattern.
 3. A `verify.mjs` check catches the result.
 4. A rule here covers what no machine can judge.
 
@@ -20,7 +20,7 @@ When you fix something new, add it here in the same shape.
   - periods are longer than about 8 s
   
   Things that travel (`along`) carry only a small halo (`api.glow` size 3 or less): a large moving halo alone reads as a shaking patch of light. `pulse` amplitude is relative to the material's opacity; 0.1 is usually enough.
-- **Check:** `calm` also moves the scene clock 9 s on in one step and fails when a large patch keeps changing (a shader that moves a large area too far; `lint.py` warns about shader clocks over 0.8 rad/s). `calm` audits the scene graph for objects that move by themselves (named in the message, with the `api.motion` call to use) and compares 7 idle frames over 2.4 s with camera drift off for shader motion and for anything that blinks faster than once every 3 s.
+- **Check:** `calm` also moves the scene clock 9 s on in one step and fails when a large patch keeps changing (a shader that moves a large area too far; `lint.mjs` warns about shader clocks over 0.8 rad/s). `calm` audits the scene graph for objects that move by themselves (named in the message, with the `api.motion` call to use) and compares 7 idle frames over 2.4 s with camera drift off for shader motion and for anything that blinks faster than once every 3 s.
 
 ## A patch of the picture flickers
 
@@ -96,7 +96,7 @@ When you fix something new, add it here in the same shape.
   - In GLSL, square with `x*x`, and wrap a `pow` base in `max(…, 0.0)`, `abs()` or `clamp()`.
   - Clamp emissive colours to 1 or less.
 - **Check:**
-  - `lint.py` refuses `pow(` with an unguarded subtracted base, and warns on transparent gradient stops.
+  - `lint.mjs` refuses `pow(` with an unguarded subtracted base, and warns on transparent gradient stops.
   - `verify.mjs --dpr 2 --headed` on a real GPU before delivery.
 
 ## The subject hides behind a card
@@ -172,5 +172,5 @@ When you fix something new, add it here in the same shape.
 ## Something loads from the network
 
 - **Seen as:** a web font, a CDN script, or a texture loaded by URL, so the deck breaks offline or in a single-file share.
-- **Prevention:** draw textures on canvases. Use system fonts. Embed anything else next to the deck so `build.py` inlines it.
-- **Check:** `build.py` refuses network and missing references. `lint.py` refuses loaders, `fetch` and `XMLHttpRequest` in scenes. The `single` check watches requests while the deck plays.
+- **Prevention:** draw textures on canvases. Use system fonts. Embed anything else next to the deck so `build.mjs` inlines it.
+- **Check:** `build.mjs` refuses network and missing references. `lint.mjs` refuses loaders, `fetch` and `XMLHttpRequest` in scenes. The `single` check watches requests while the deck plays.

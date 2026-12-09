@@ -33,11 +33,10 @@
 
 ## 环境准备
 
-skill 的脚本由 Agent 在你的电脑上运行，所以需要先装好下面三样。skill 本身不依赖任何第三方包。
+skill 的脚本由 Agent 在你的电脑上运行，所以需要先装好下面两样。skill 本身不依赖任何第三方包。
 
 | 需要 | 版本 | 怎么查 | 没有的话 |
 | --- | --- | --- | --- |
-| Python | 3.7+ | `python3 --version` | macOS：`xcode-select --install`，或从 [python.org](https://www.python.org/downloads/) 下载。Windows：从 [python.org](https://www.python.org/downloads/) 下载，或 `winget install Python.Python.3.12`（命令是 `py` 或 `python`）。Linux：用系统的包管理器 |
 | Node.js | 22+（要用到它内置的 WebSocket） | `node --version` | [nodejs.org](https://nodejs.org/)，或 `nvm install 22` |
 | Chrome 或 Chromium | 较新的版本 | — | 检查脚本用无界面模式驱动它。macOS、Linux、Windows 的常见安装位置都能自动找到；装在别处时设置 `CHROME=/path/to/chrome` |
 
@@ -57,9 +56,16 @@ cp -r 3deck/skills/3deck ~/.claude/skills/        # Claude Code，个人级
 
 ## 使用
 
-对 Agent 说：
+把你手上有什么、想要什么告诉 Agent。几种常见的开场：
 
-> 用 3deck 把 `slides/q3-review.html` 做成 3D 版。
+| 你手上有 | 可以这样说 |
+| --- | --- |
+| 一份 HTML 幻灯片 | 用 3deck 把 `slides/q3-review.html` 做成 3D 版。 |
+| 一份 PPT | 用 3deck 把 `talk.pptx` 做成 3D 演示，文字一个字都不要改。 |
+| 只有大纲 | 这是我的大纲 `outline.md`，用 3deck 先写成幻灯片，再放进一个贴合主题的 3D 场景。 |
+| 想好了场景 | 用 3deck，场景用雨夜街道，每页的文字放在街上的东西上。 |
+| 想好了房间 | 用 3deck。这场讲的是怎么办设计工作坊，给它搭一间白天的工作室。 |
+| 已经做好了 3D 版 | 接着做 3D 版。·3D 版第 5 页的引线标注挡住了标题，修一下。·再出一个英文版。 |
 
 向导从第 0 步开始。答案存在材料旁边的 `3deck.json`，下次说「接着做 3D 版」就从上次那一步继续。Skill 的完整说明见[中文文档](docs/zh-CN/SKILL.md)。
 
@@ -67,8 +73,8 @@ cp -r 3deck/skills/3deck ~/.claude/skills/        # Claude Code，个人级
 
 ```bash
 S=~/.claude/skills/3deck/scripts
-python3 $S/outline.py deck.html --init 3deck.json      # 章节表 + 草拟配置
-python3 $S/build.py 3deck.json                         # 构建
+node $S/outline.mjs deck.html --init 3deck.json        # 章节表 + 草拟配置
+node $S/build.mjs 3deck.json                           # 构建
 node $S/verify.mjs build/deck-3d.html --source deck.html --out 3deck-verify   # 验收 + 总览图
 ```
 
@@ -112,7 +118,7 @@ node $S/verify.mjs build/deck-3d.html --source deck.html --out 3deck-verify   # 
 ## 在本地构建演示
 
 ```bash
-for c in demo/*/3deck.json; do python3 skills/3deck/scripts/build.py "$c"; done
+for c in demo/*/3deck.json; do node skills/3deck/scripts/build.mjs "$c"; done
 open demo/tower/build/zh.html
 ```
 
@@ -121,7 +127,7 @@ open demo/tower/build/zh.html
 ```text
 skills/3deck/
   SKILL.md                 向导本身
-  scripts/                 outline.py · build.py · lint.py · verify.mjs
+  scripts/                 outline.mjs · build.mjs · lint.mjs · verify.mjs
   assets/engine/           翻页运行时、3D 舞台、元素库、场景内文字
   assets/scenes/           现成场景 + _template.js
   assets/deck-starter.html 平面版起始模板

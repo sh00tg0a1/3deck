@@ -31,11 +31,10 @@ The result is one HTML file that plays offline and falls back to the flat deck w
 
 ## Requirements
 
-The agent runs the skill's scripts on your machine, so three things need to be there. The skill itself pulls in no packages.
+The agent runs the skill's scripts on your machine, so two things need to be there. The skill itself pulls in no packages.
 
 | What | Version | Check | If it's missing |
 | --- | --- | --- | --- |
-| Python | 3.7+ | `python3 --version` | macOS: `xcode-select --install`, or [python.org](https://www.python.org/downloads/). Windows: [python.org](https://www.python.org/downloads/) or `winget install Python.Python.3.12` (the command is then `py` or `python`). Linux: your package manager |
 | Node.js | 22+ (for its built-in WebSocket) | `node --version` | [nodejs.org](https://nodejs.org/), or `nvm install 22` |
 | Chrome or Chromium | a recent one | — | the check script drives it headless. It is found in the usual places on macOS, Linux and Windows; anywhere else, set `CHROME=/path/to/chrome` |
 
@@ -55,9 +54,16 @@ cp -r 3deck/skills/3deck ~/.claude/skills/        # Claude Code, personal
 
 ## Use
 
-Tell your agent:
+Tell your agent what you have and what you want. Some ways to start:
 
-> Use 3deck to turn `slides/q3-review.html` into a 3D version.
+| You have | Say |
+| --- | --- |
+| an HTML deck | Use 3deck to turn `slides/q3-review.html` into a 3D version. |
+| a PowerPoint file | Use 3deck to make a 3D presentation from `talk.pptx`. Keep every word as it is. |
+| only an outline | Here is my outline in `outline.md`. Use 3deck to write the slides, then put them in a 3D scene that fits the topic. |
+| a scene in mind | Use 3deck with the rainy-street scene, and put each page's words on the things in the street. |
+| a room in mind | Use 3deck. The talk is about running a design workshop; build a daytime studio for it. |
+| a 3D version already | Continue the 3D version. · On slide 5 of the 3D version the callouts cover the title; fix it. · Add an English variant. |
 
 The wizard starts at step 0. Answers are saved in `3deck.json` next to your deck, so "continue the 3D version" picks up where you left off.
 
@@ -65,8 +71,8 @@ The scripts also work on their own:
 
 ```bash
 S=~/.claude/skills/3deck/scripts
-python3 $S/outline.py deck.html --init 3deck.json      # chapter table + draft config
-python3 $S/build.py 3deck.json                         # build
+node $S/outline.mjs deck.html --init 3deck.json        # chapter table + draft config
+node $S/build.mjs 3deck.json                           # build
 node $S/verify.mjs build/deck-3d.html --source deck.html --out 3deck-verify   # verify + overview sheet
 ```
 
@@ -105,7 +111,7 @@ The wizard can also build a new metaphor for your content: a space elevator, a f
 ## Build the demos locally
 
 ```bash
-for c in demo/*/3deck.json; do python3 skills/3deck/scripts/build.py "$c"; done
+for c in demo/*/3deck.json; do node skills/3deck/scripts/build.mjs "$c"; done
 open demo/tower/build/en.html
 ```
 
@@ -114,7 +120,7 @@ open demo/tower/build/en.html
 ```text
 skills/3deck/
   SKILL.md                 the wizard
-  scripts/                 outline.py · build.py · lint.py · verify.mjs
+  scripts/                 outline.mjs · build.mjs · lint.mjs · verify.mjs
   assets/engine/           slide runtime, 3D stage, element kit, text on objects
   assets/scenes/           ready-made scenes + _template.js
   assets/deck-starter.html starting style for a flat deck

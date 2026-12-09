@@ -40,7 +40,7 @@ Work out what the user has, then prepare the **flat deck**: an HTML file followi
 | The user has | Do this |
 | --- | --- |
 | An HTML deck in the 3deck format | Use it as is |
-| Another HTML deck (reveal.js, hand-written, …) | Import it. Change only the structure: wrap it in `#stage`, one `section.slide` per slide, add `data-chapter`. Never change the words. Then run `python3 scripts/outline.py original.html --diff flat.html`; it must print `same text`. Remove the deck's own navigation script, or the two runtimes will fight over the keys |
+| Another HTML deck (reveal.js, hand-written, …) | Import it. Change only the structure: wrap it in `#stage`, one `section.slide` per slide, add `data-chapter`. Never change the words. Then run `node scripts/outline.mjs original.html --diff flat.html`; it must print `same text`. Remove the deck's own navigation script, or the two runtimes will fight over the keys |
 | A PPTX | Read each slide's text and images with the pptx skill. Rebuild them one slide each in the style of `assets/deck-starter.html`, copying the text verbatim. Show the user a few screenshots to check |
 | An outline, a document, or just an idea | Write the flat deck from `assets/deck-starter.html` first and have the user settle the words. From step 1 on, the text is frozen |
 
@@ -50,12 +50,12 @@ When you write words yourself (the last row), state only facts you are sure of:
 
 Also ask:
 - Where the result should go and, if a file is already there, what to do with it. By default, back it up.
-- Whether the user has material of their own: images, a logo, or short video clips for the slides. Put them next to the flat deck. `build.py` embeds them, because the result stays one file. Warn when they add more than a few MB.
+- Whether the user has material of their own: images, a logo, or short video clips for the slides. Put them next to the flat deck. `build.mjs` embeds them, because the result stays one file. Warn when they add more than a few MB.
 
 ## Step 1: chapter table
 
 ```bash
-python3 scripts/outline.py <flat.html> --init 3deck.json
+node scripts/outline.mjs <flat.html> --init 3deck.json
 ```
 
 Show the table: each slide's kind (cover, page, end), chapter, build steps and character count.
@@ -148,7 +148,7 @@ Once the scene has a direction (up, outward, inward, along a path), each chapter
    - "If the order changes, should it change in the 3D version only, or in the flat deck too?"
 4. If the order changes and the text contains chapter numbers (e.g. "02 Principles"), those numbers must follow. This is the only text change allowed. List each change in `renumber` as `[old, new]`; `old` must appear exactly once in the flat deck. For a footer shared by several pages of a chapter, use `[old, new, count]`. Show the list to the user.
 
-With `"text": "world"`, also show a placement table: one row per content page, with the object the page talks about and its carrier. For a space, also show the stations: which items stand in each zone, and their names (`python3 scripts/build.py 3deck.json --names` lists them once `space` is written).
+With `"text": "world"`, also show a placement table: one row per content page, with the object the page talks about and its carrier. For a space, also show the stations: which items stand in each zone, and their names (`node scripts/build.mjs 3deck.json --names` lists them once `space` is written).
 
 | Page | Talks about | Carrier |
 | --- | --- | --- |
@@ -185,9 +185,9 @@ Write `zones`, `order` and `renumber`, then set `wizard.step = 4`.
      - Draw halos with `api.glow` or `api.radialTex`.
      - Return a `subject` from `view(at)`.
      - Give enclosed scenes (streets, rooms) a `travel` that stays in free space.
-     - Keep the new scene file in the user's project, not in this skill's folder. `build.py` runs `scripts/lint.py` on it.
+     - Keep the new scene file in the user's project, not in this skill's folder. `build.mjs` runs `scripts/lint.mjs` on it.
 2. Put content into the world. Show one sample of each kind you use.
-   - **With `"text": "world"`:** follow the placement table from step 3. Mark the flat deck with `data-on="<surface>"` (words on a carrier) and `data-at="<point>"` (a callout pinned to an object). Both are structure, not words (`references/deck-format.md`). A space offers the names of its items: write `space` into `3deck.json` first, then `python3 scripts/build.py 3deck.json --names` lists them. A scene registers the surfaces (`api.surface`) and points (`api.point`) the table needs. The two shapes:
+   - **With `"text": "world"`:** follow the placement table from step 3. Mark the flat deck with `data-on="<surface>"` (words on a carrier) and `data-at="<point>"` (a callout pinned to an object). Both are structure, not words (`references/deck-format.md`). A space offers the names of its items: write `space` into `3deck.json` first, then `node scripts/build.mjs 3deck.json --names` lists them. A scene registers the surfaces (`api.surface`) and points (`api.point`) the table needs. The two shapes:
 
      ```html
      <section class="slide" data-chapter="2">
@@ -214,11 +214,11 @@ Write `zones`, `order` and `renumber`, then set `wizard.step = 4`.
 3. Build and take screenshots:
 
 ```bash
-python3 scripts/build.py 3deck.json
+node scripts/build.mjs 3deck.json
 node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-verify --shots-only --all
 ```
 
-   `build.py` writes each variant to its `out` (default `build/<name>.html`, next to `3deck.json`). `--all` shoots every slide; without it, only the first page of each zone. Build steps show as they are at the start of the slide, so a list with `data-step` shows its first item only.
+   `build.mjs` writes each variant to its `out` (default `build/<name>.html`, next to `3deck.json`). `--all` shoots every slide; without it, only the first page of each zone. Build steps show as they are at the start of the slide, so a list with `data-step` shows its first item only.
 
 4. Look at `3deck-verify/sheet.png` yourself first. The sheet is a third of full size, so words there always look small: judge their size on a full-size `slide-NN.png`, or by the `read` check (every word at least 14 px). Look at it against the checklist in `references/look.md` and the list in `references/pitfalls.md`. Fix the obvious problems before showing the user:
    - text over bright areas
@@ -282,7 +282,7 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 - **Not one word changes.** The 3D version gives the same content a new stage. Change the words and the flat and 3D versions disagree, and the user can no longer trust the build. The only exception is `renumber`, and the user sees the list. The `text` check enforces this.
 - **Detail in the landmarks, restraint everywhere else.** One landmark per zone, with the detail built into it. Do not scatter props. No game feel: no bouncing, flashing or confetti.
 - **The text always reads.** Keep the subject right of centre (`fx` ≈ 0.72) and the area behind the text quiet. Bright scenes need translucent panels behind the text.
-- **One HTML file, always.** The delivery is a single self-contained `.html`: no folder beside it, no external models, textures, fonts or network resources. Each language or variant is its own complete file. `build.py` refuses network and missing references, and the `single` check fails if the file requests anything while it plays. If the user's deck pulls a web font or a CDN script, ask whether to embed a local copy or drop it.
+- **One HTML file, always.** The delivery is a single self-contained `.html`: no folder beside it, no external models, textures, fonts or network resources. Each language or variant is its own complete file. `build.mjs` refuses network and missing references, and the `single` check fails if the file requests anything while it plays. If the user's deck pulls a web font or a CDN script, ask whether to embed a local copy or drop it.
 - **Use the engine before writing your own.**
   - Kit elements, `api.motion`, `api.glow` and `api.radialTex` already get proportions, light and motion right. Hand-made versions of them are where shaking, speckles and unrecognisable objects came from.
   - When something looks wrong, look it up in `references/pitfalls.md` before inventing a fix.
@@ -291,11 +291,13 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 
 ## Files
 
+Every script runs on Node.js 22+ and needs no packages; `verify.mjs` also needs Chrome or Chromium.
+
 | Path | Purpose |
 | --- | --- |
-| `scripts/outline.py` | chapter table, draft `3deck.json`, compare two decks' text |
-| `scripts/build.py` | flat deck + engine + scene → one HTML file (runs `lint.py` on the scene) |
-| `scripts/lint.py` | static checks on scene code for known pitfalls |
+| `scripts/outline.mjs` | chapter table, draft `3deck.json`, compare two decks' text |
+| `scripts/build.mjs` | flat deck + engine + scene → one HTML file (runs `lint.mjs` on the scene) |
+| `scripts/lint.mjs` | static checks on scene code for known pitfalls |
 | `scripts/verify.mjs` | verify in Chrome and take screenshots; writes `sheet.png` and `report.json` |
 | `assets/engine/` | slide runtime and text motion (`runtime.*`), 3D stage (`stage.*`), element kit and bounded motion (`kit.js`), content on scene objects (`anchor.*`), rooms built from a description (`space.js`, its catalog `space.json`) |
 | `assets/scenes/` | ready-made scenes: `tower`, `deepspace`, `meadow`, `rain`, `toon` (and the older studio `interior`; prefer a space for rooms); `_template.js` starts a new one |
