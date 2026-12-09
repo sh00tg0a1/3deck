@@ -1,0 +1,139 @@
+{
+  "source": "deck.zh.html",
+  "zones": [
+    {
+      "label": "为什么用",
+      "chapters": [
+        "为什么用"
+      ],
+      "mark": "fork"
+    },
+    {
+      "label": "准备",
+      "chapters": [
+        "准备"
+      ],
+      "mark": "camp"
+    },
+    {
+      "label": "安装",
+      "chapters": [
+        "安装"
+      ],
+      "mark": "hut"
+    },
+    {
+      "label": "开场",
+      "chapters": [
+        "开场"
+      ],
+      "mark": "crowd"
+    },
+    {
+      "label": "向导",
+      "chapters": [
+        "向导"
+      ],
+      "mark": "river"
+    },
+    {
+      "label": "验收",
+      "chapters": [
+        "验收"
+      ],
+      "mark": "gate"
+    },
+    {
+      "label": "放映",
+      "chapters": [
+        "放映"
+      ],
+      "mark": "stage"
+    }
+  ],
+  "look": {
+    "bg": "#AEDCF2",
+    "accent": "#FFC94A",
+    "accent2": "#7FE0B0",
+    "dim": "#DCE8F2",
+    "frame": 0.72,
+    "fog": 0.0032
+  },
+  "scene": "scenes/levelmap.js",
+  "variants": [
+    {
+      "name": "zh",
+      "source": "deck.zh.html",
+      "out": "build/zh.html"
+    },
+    {
+      "name": "en",
+      "source": "deck.en.html",
+      "out": "build/en.html",
+      "zones": [
+        {
+          "label": "Why 3deck",
+          "chapters": [
+            "Why 3deck"
+          ],
+          "mark": "fork"
+        },
+        {
+          "label": "Prepare",
+          "chapters": [
+            "Prepare"
+          ],
+          "mark": "camp"
+        },
+        {
+          "label": "Install",
+          "chapters": [
+            "Install"
+          ],
+          "mark": "hut"
+        },
+        {
+          "label": "Start",
+          "chapters": [
+            "Start"
+          ],
+          "mark": "crowd"
+        },
+        {
+          "label": "The wizard",
+          "chapters": [
+            "The wizard"
+          ],
+          "mark": "river"
+        },
+        {
+          "label": "Verify",
+          "chapters": [
+            "Verify"
+          ],
+          "mark": "gate"
+        },
+        {
+          "label": "Present",
+          "chapters": [
+            "Present"
+          ],
+          "mark": "stage"
+        }
+      ]
+    }
+  ],
+  "wizard": {
+    "step": 5,
+    "notes": [
+      "用户：教程用 3deck 自己做成 3D 演示，Claude Code 和 WorkBuddy 都讲",
+      "用户：加一页「和让 Agent 直接写有什么不同」",
+      "用户：场景要类似通关地图（原创，不用任何现有游戏的元素）",
+      "用户：要的是通关地图那样：镜头一直俯看整张小地图，小角色沿路走到下一关，进入一个地点后场景切换",
+      "用户：亮色卡通；角色用 3deck 吉祥物（三张卡片的 logo 长出腿）",
+      "用户：每关前加一张地图页，全片 17 页；地图页只有一行「第 N 关 · 章名」/「Level N · name」",
+      "文字仍融进场景（关卡页落在告示板、屏幕和场景里的东西上）"
+    ]
+  },
+  "text": "world"
+}

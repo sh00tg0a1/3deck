@@ -2,7 +2,7 @@
 
 <p align="center">把一份幻灯片放进一个 3D 世界：文字一字不改，镜头跟着章节走。</p>
 
-<p align="center"><a href="README.md">English</a> · <b>中文</b> · <a href="https://sh00tg0a1.github.io/3deck/zh/">在线演示</a></p>
+<p align="center"><a href="README.md">English</a> · <b>中文</b> · <a href="https://sh00tg0a1.github.io/3deck/zh/">在线演示</a> · <a href="https://sh00tg0a1.github.io/3deck/demo/tutorial/zh.html">使用教程</a></p>
 
 3deck 是一个 Agent Skill，Claude Code 等支持 Skill 的编码 Agent 都能用。它以向导的方式，把一份幻灯片（写好的、草稿，或者只有大纲都行）做成 3D 演示：
 

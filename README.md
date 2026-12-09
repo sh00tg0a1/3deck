@@ -2,7 +2,7 @@
 
 <p align="center">Put your slides inside a 3D world. Every word stays; the camera follows the chapters.</p>
 
-<p align="center"><b>English</b> · <a href="README.zh-CN.md">中文</a> · <a href="https://sh00tg0a1.github.io/3deck/">Live demos</a></p>
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">中文</a> · <a href="https://sh00tg0a1.github.io/3deck/">Live demos</a> · <a href="https://sh00tg0a1.github.io/3deck/demo/tutorial/en.html">Tutorial</a></p>
 
 3deck is an Agent Skill for Claude Code and other coding agents that support skills. It is a wizard that turns a slide deck (finished, a draft or just an outline) into a 3D presentation:
 

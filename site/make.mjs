@@ -84,6 +84,8 @@ const TEXT = {
     "title": "3deck — put your slides inside a 3D world",
     "tag": "Put your slides inside a 3D world. Every word stays; the camera follows the chapters.",
     "intro": "3deck is an Agent Skill for Claude Code and other coding agents. A step-by-step wizard turns a finished slide deck into one HTML file that plays offline: a three.js world behind the slides, a place in it for each chapter, and a camera that travels there as you advance.",
+    "tutorial": "Tutorial",
+    "tutorial_note": "New here? Watch the tutorial: a 3D deck made with 3deck itself →",
     "switch": "中文",
     "switch_href": "zh/",
     "switch_lang": "zh-CN",
@@ -136,6 +138,8 @@ const TEXT = {
     "title": "3deck：把幻灯片放进一个 3D 世界",
     "tag": "把一份幻灯片放进一个 3D 世界：文字一字不改，镜头跟着章节走。",
     "intro": "3deck 是一个 Agent Skill，Claude Code 等编码 Agent 都能用。它用一步步的向导，把写好的幻灯片做成一个离线可放的 HTML 文件：幻灯片背后是一个 three.js 场景，每一章在场景里有自己的位置，翻页时镜头移到那里。",
+    "tutorial": "使用教程",
+    "tutorial_note": "第一次用？看使用教程，它本身就是用 3deck 做的 3D 演示 →",
     "switch": "English",
     "switch_href": "../",
     "switch_lang": "en",
@@ -185,7 +189,7 @@ const TEXT = {
   }
 };
 
-const CSS = "\n:root{--bg:#05070B;--panel:#0B111A;--line:rgba(150,200,250,.16);--ink:#EAF2FA;--mute:rgba(205,222,240,.68);--acc:#4FD8FF}\n*{box-sizing:border-box}\nhtml,body{margin:0;background:var(--bg);color:var(--ink);\n  font:16px/1.65 system-ui,-apple-system,\"PingFang SC\",\"Hiragino Sans GB\",\"Microsoft YaHei\",sans-serif}\na{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}\n.wrap{max-width:1120px;margin:0 auto;padding:0 16px}\nheader{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0}\nheader img{height:44px;width:auto}\nheader nav{display:flex;gap:18px;font-size:14px}\n.hero{padding:48px 0 40px;border-bottom:1px solid var(--line)}\n.hero h1{font-size:clamp(26px,5vw,44px);line-height:1.25;margin:0 0 18px;font-weight:700;max-width:880px}\n.hero p{color:var(--mute);max-width:760px;margin:0}\nsection{padding:44px 0;border-bottom:1px solid var(--line)}\nh2{font-size:22px;margin:0 0 6px}\n.note{color:var(--mute);margin:0 0 22px;font-size:15px}\n.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:18px}\n.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}\n.card .shot{display:block;aspect-ratio:16/9;background:#000}\n.card .shot img{width:100%;height:100%;object-fit:cover;display:block}\n.card .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:4px;flex:1}\n.card .name{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}\n.card h3{margin:0;font-size:17px;line-height:1.4}\n.card p{margin:0;color:var(--mute);font-size:14px}\n.card .links{margin-top:auto;padding-top:10px;display:flex;gap:16px;font-size:14px}\nol.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;counter-reset:s}\n@media(max-width:1000px){ol.steps{grid-template-columns:repeat(4,minmax(0,1fr))}}\n@media(max-width:600px){ol.steps{grid-template-columns:1fr}}\nol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;\n  font-size:14px;color:var(--mute)}\nol.steps li b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}\nol.steps li b::before{content:counter(s) \"  \";color:var(--acc);font-variant-numeric:tabular-nums}\npre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 12px;\n  font:13px/1.6 ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;color:#CFE6F7}\nfooter{padding:28px 0 40px;color:var(--mute);font-size:13px}\n";
+const CSS = "\n:root{--bg:#05070B;--panel:#0B111A;--line:rgba(150,200,250,.16);--ink:#EAF2FA;--mute:rgba(205,222,240,.68);--acc:#4FD8FF}\n*{box-sizing:border-box}\nhtml,body{margin:0;background:var(--bg);color:var(--ink);\n  font:16px/1.65 system-ui,-apple-system,\"PingFang SC\",\"Hiragino Sans GB\",\"Microsoft YaHei\",sans-serif}\na{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}\n.wrap{max-width:1120px;margin:0 auto;padding:0 16px}\nheader{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0}\nheader img{height:44px;width:auto}\nheader nav{display:flex;gap:18px;font-size:14px}\n.hero{padding:48px 0 40px;border-bottom:1px solid var(--line)}\n.hero h1{font-size:clamp(26px,5vw,44px);line-height:1.25;margin:0 0 18px;font-weight:700;max-width:880px}\n.hero p{color:var(--mute);max-width:760px;margin:0}\n.hero p.tut{margin-top:16px;font-size:15px}\nsection{padding:44px 0;border-bottom:1px solid var(--line)}\nh2{font-size:22px;margin:0 0 6px}\n.note{color:var(--mute);margin:0 0 22px;font-size:15px}\n.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:18px}\n.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}\n.card .shot{display:block;aspect-ratio:16/9;background:#000}\n.card .shot img{width:100%;height:100%;object-fit:cover;display:block}\n.card .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:4px;flex:1}\n.card .name{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}\n.card h3{margin:0;font-size:17px;line-height:1.4}\n.card p{margin:0;color:var(--mute);font-size:14px}\n.card .links{margin-top:auto;padding-top:10px;display:flex;gap:16px;font-size:14px}\nol.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;counter-reset:s}\n@media(max-width:1000px){ol.steps{grid-template-columns:repeat(4,minmax(0,1fr))}}\n@media(max-width:600px){ol.steps{grid-template-columns:1fr}}\nol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;\n  font-size:14px;color:var(--mute)}\nol.steps li b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}\nol.steps li b::before{content:counter(s) \"  \";color:var(--acc);font-variant-numeric:tabular-nums}\npre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 12px;\n  font:13px/1.6 ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;color:#CFE6F7}\nfooter{padding:28px 0 40px;color:var(--mute);font-size:13px}\n";
 
 const e = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 const dataUri = (p, mime) => `data:${mime};base64,` + fs.readFileSync(p).toString('base64');
@@ -208,6 +212,7 @@ const page = t => {
         </div>
       </article>`;
   });
+  const tut = `${up}demo/tutorial/${t.own}.html`;
   const steps = t.steps.map(([a, b]) => `      <li><b>${e(a)}</b>${e(b)}</li>`).join('\n');
   const icon = dataUri(path.join(ROOT, 'logo', '3deck.svg'), 'image/svg+xml');
   const mark = dataUri(path.join(ROOT, 'logo', '3deck-wordmark.svg'), 'image/svg+xml');
@@ -225,11 +230,12 @@ const page = t => {
 <div class="wrap">
   <header>
     <img src="${mark}" alt="3deck" width="141" height="44">
-    <nav><a href="${t.switch_href}" lang="${t.switch_lang}">${t.switch}</a><a href="${REPO}">GitHub</a></nav>
+    <nav><a href="${tut}">${t.tutorial}</a><a href="${t.switch_href}" lang="${t.switch_lang}">${t.switch}</a><a href="${REPO}">GitHub</a></nav>
   </header>
   <div class="hero">
     <h1>${e(t.tag)}</h1>
     <p>${e(t.intro)}</p>
+    <p class="tut"><a href="${tut}">${e(t.tutorial_note)}</a></p>
   </div>
   <section>
     <h2>${t.demos}</h2>

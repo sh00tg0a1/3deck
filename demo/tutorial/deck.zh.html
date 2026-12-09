@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3deck 使用教程</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #EEF5FC; --mute: rgba(214, 230, 246, .72); --line: rgba(170, 210, 250, .22); --acc: #4FD8FF; --acc2: #3BE0A0; }
+  body { margin: 0; background: #04060A; color: var(--ink); font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 40px; line-height: 1.25; margin: 0 0 30px; font-weight: 650; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(16, 24, 40, .86); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .card { padding: 22px 24px; }
+  .card h3 { font-size: 22px; margin: 0 0 10px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .cols { display: grid; gap: 18px; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c3x2 { grid-template-columns: repeat(3, 1fr); }
+  .narrow { width: 640px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 64px; }
+  .title { align-self: flex-start; padding: 34px 44px 38px; max-width: 700px; }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .checks { list-style: none; margin: 0; padding: 8px 22px; }
+  .checks li { padding: 11px 0 11px 30px; position: relative; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 19px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .scene b { display: block; font-size: 20px; margin-bottom: 6px; }
+  .scene { padding: 18px 20px; font-size: 15px; line-height: 1.55; color: var(--mute); }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .92em; color: var(--acc); }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+  .say { font-size: 19px; line-height: 1.55; color: var(--ink); margin-top: 8px; }
+  .keys { list-style: none; margin: 0; padding: 8px 22px; }
+  .keys li { display: flex; align-items: center; gap: 18px; padding: 12px 0; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .keys li:last-child { border-bottom: 0; }
+  .keys kbd { min-width: 64px; text-align: center; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 16px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--acc); }
+  .card .checks { padding: 0; }
+  .checks li.cost { color: var(--mute); }
+  .card .checks li { font-size: 17px; padding: 9px 0 9px 26px; }
+  .card .checks li::before { top: 16px; }
+  .checks.plain li::before, .checks li.cost::before { border: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--mute); transform: none; left: 6px; top: 18px; }
+  .level { display: inline-block; font-size: 30px; padding: 14px 26px; margin: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide cover" data-lean data-name="封面">
+    <div class="glass title">
+      <p class="kicker">3DECK 使用教程</p>
+      <h1>把幻灯片放进 3D 世界</h1>
+      <p class="lead narrow">装好，说一句话，跟着向导走七步，得到一个离线能放的 HTML 文件。</p>
+    </div>
+  </section>
+
+  <section class="slide" data-cue="walk:1 clear:0" data-chapter="为什么用">
+    <h2 class="level glass">第 1 关 · 为什么用</h2>
+  </section>
+
+  <section class="slide" data-cue="walk:1 clear:0" data-chapter="为什么用">
+    <div data-on="fork.board" data-skin="screen">
+      <h2>和让 Agent 直接写有什么不同</h2>
+      <div class="cols c2" style="width:900px">
+        <div class="glass card"><h3>让 Agent 直接写</h3><ul class="checks plain">
+          <li>每次从零写 three.js，效果看模型发挥</li>
+          <li>文字可能被改短，甚至漏页</li>
+          <li>画面抖、镜头穿墙、字看不清，要你自己翻出来</li>
+          <li>常从网上加载，断网就打不开</li>
+          <li>适合一次性的小玩具</li></ul></div>
+        <div class="glass card"><h3>用 3deck</h3><ul class="checks">
+          <li>逐字比对原稿，差一个字不交付</li>
+          <li>引擎和元素库搭场景，镜头有速度上限</li>
+          <li>交付前自动检查画面、文字和联动</li>
+          <li>一个离线文件，没有 WebGL 退回平面版</li>
+          <li class="cost">代价：要 Node 和 Chrome，走完七步要些时间</li></ul></div>
+      </div>
+    </div>
+    <div class="foot">01 为什么用</div>
+  </section>
+
+  <section class="slide" data-cue="walk:2 clear:1" data-chapter="准备">
+    <h2 class="level glass">第 2 关 · 准备</h2>
+  </section>
+
+  <section class="slide" data-cue="walk:2 clear:1" data-chapter="准备">
+    <h2>先装好两样东西</h2>
+    <div class="cols c2" style="width:820px">
+      <div class="glass card" data-at="camp.power"><h3>Node.js 22 以上</h3><p>脚本由 Agent 在你的电脑上运行。用 <code>node --version</code> 查版本，没有就从 nodejs.org 装。WorkBuddy 已经自带。</p></div>
+      <div class="glass card" data-at="camp.screen"><h3>Chrome 或 Chromium</h3><p>验收时用无界面模式把整份演示走一遍并截图。常见位置都能自动找到，装在别处就设置 <code>CHROME</code>。</p></div>
+    </div>
+    <div class="foot">02 准备</div>
+  </section>
+
+  <section class="slide" data-cue="walk:3 clear:2" data-chapter="安装">
+    <h2 class="level glass">第 3 关 · 安装</h2>
+  </section>
+
+  <section class="slide" data-cue="walk:3 clear:2" data-chapter="安装">
+    <div data-on="hut.board" data-skin="screen">
+      <h2>装到你的 Agent 里</h2>
+      <div class="cols c2" style="width:820px">
+        <div class="glass card"><h3>Claude Code</h3><p>一条命令：<code>npx skills add sh00tg0a1/3deck</code>。也可以把仓库里的 <code>skills/3deck</code> 复制到 <code>~/.claude/skills/</code>。</p></div>
+        <div class="glass card"><h3>WorkBuddy</h3><p>把 <code>3deck</code> 文件夹放进 <code>~/.workbuddy/skills/</code>，技能列表里会出现「3deck 3D 演示」。</p></div>
+      </div>
+    </div>
+    <div class="foot">03 安装</div>
+  </section>
+
+  <section class="slide" data-cue="walk:4 clear:3" data-chapter="开场">
+    <h2 class="level glass">第 4 关 · 开场</h2>
+  </section>
+
+  <section class="slide" data-cue="walk:4 clear:3" data-chapter="开场">
+    <h2>说一句话开始</h2>
+    <div class="cols c3">
+      <div class="glass card" data-at="say.a"><h3>有一份 HTML 幻灯片</h3><p class="say">「用 3deck 把 slides/q3-review.html 做成 3D 版。」</p></div>
+      <div class="glass card" data-at="say.b"><h3>有一份 PPT</h3><p class="say">「用 3deck 把 talk.pptx 做成 3D 演示，文字一个字都不要改。」</p></div>
+      <div class="glass card" data-at="say.c"><h3>只有大纲</h3><p class="say">「这是我的大纲，先写成幻灯片，再放进一个贴合主题的 3D 场景。」</p></div>
+    </div>
+    <div class="foot">04 开场</div>
+  </section>
+
+  <section class="slide" data-cue="walk:5 clear:4" data-chapter="向导">
+    <h2 class="level glass">第 5 关 · 向导</h2>
+  </section>
+
+  <section class="slide" data-cue="walk:5 clear:4" data-chapter="向导">
+    <h2>向导七步，每步先给你看</h2>
+    <ol class="steps glass" data-at="river.stones" data-side="left" style="width:520px">
+      <li data-cue="steps:1">整理成平面版<span>平面版截图</span></li>
+      <li data-cue="steps:2">列出章节<span>章节表</span></li>
+      <li data-cue="steps:3" data-step="1">选场景和文字放哪<span>三个候选和草图</span></li>
+      <li data-cue="steps:4" data-step="1">定层次和顺序<span>分区表、落位表</span></li>
+      <li data-cue="steps:5" data-step="2">出样张<span>封面、各分区、转场</span></li>
+      <li data-cue="steps:6" data-step="2">做全片并验收<span>总览图</span></li>
+      <li data-cue="steps:7" data-step="2">交付<span>一个 HTML 文件</span></li>
+    </ol>
+    <div class="foot">05 向导</div>
+  </section>
+
+  <section class="slide" data-cue="walk:5 clear:4" data-chapter="向导">
+    <h2>选一个地方，再决定文字放哪</h2>
+    <div class="cols c2" style="width:820px">
+      <div class="glass card" data-at="far.tree"><h3>场景</h3><p>一个真实的地方，比如会议室、花园、街道，用几行描述就能搭出来；旅程、天气这类，选现成的深空、雨天、原野；都不合适时，用塔这样有方向的比喻。</p></div>
+      <div class="glass card" data-at="far.sign"><h3>文字</h3><p>融进场景：每页落在它讲的那个东西上，比如屏幕、告示板、地面。浮在面板上：文字留在半透明面板里，场景是背后的舞台。</p></div>
+    </div>
+    <div class="foot">05 向导</div>
+  </section>
+
+  <section class="slide" data-cue="walk:6 clear:5" data-chapter="验收">
+    <h2 class="level glass">第 6 关 · 验收</h2>
+  </section>
+
+  <section class="slide" data-cue="walk:6 clear:5" data-chapter="验收">
+    <div data-on="gate.board" data-skin="screen">
+      <h2>交付前，一条命令走一遍</h2>
+      <ul class="checks glass" style="width:760px">
+        <li data-cue="lamp1">文字和原稿逐字一致，每页每步都走得到</li>
+        <li data-cue="lamp2">画面不晃不闪，镜头不穿墙、不超速</li>
+        <li data-cue="lamp3">场景里的文字够大，前面没有东西挡着</li>
+        <li data-cue="lamp4">图表都画出来，联动都指向场景里有的东西</li>
+        <li data-cue="lamp5">关掉 WebGL 能退回平面版，成品是一个离线文件</li>
+      </ul>
+    </div>
+    <div class="foot">06 验收</div>
+  </section>
+
+  <section class="slide" data-cue="walk:7 clear:6" data-chapter="放映">
+    <h2 class="level glass">第 7 关 · 放映</h2>
+  </section>
+
+  <section class="slide" data-cue="walk:7 clear:6" data-chapter="放映">
+    <div data-on="stage.screen">
+      <h2>放映时用这几个键</h2>
+      <ul class="keys glass" style="width:620px">
+        <li><kbd>← →</kbd>翻页</li>
+        <li><kbd>Shift</kbd>跳过当前页的分步，直接翻页</li>
+        <li><kbd>G</kbd>目录</li>
+        <li><kbd>F</kbd>全屏</li>
+        <li><kbd>M</kbd>动效开关</li>
+      </ul>
+    </div>
+    <div class="foot">07 放映</div>
+  </section>
+
+  <section class="slide end" data-lean data-cue="walk:7 clear:7" data-name="结尾">
+    <div class="glass title">
+      <h1>下次接着做</h1>
+      <p class="lead narrow">答案都存在材料旁边的 3deck.json 里。说「接着做 3D 版」，就从上次那一步继续。</p>
+      <p class="lead narrow" style="margin-top:14px">github.com/sh00tg0a1/3deck</p>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
