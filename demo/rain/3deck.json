@@ -1,0 +1,99 @@
+{
+  "text": "world",
+  "look": {
+    "bg": "#1c232a",
+    "accent": "#ffc27a",
+    "accent2": "#9fd0ff",
+    "dim": "#8a98a6",
+    "frame": 0.72,
+    "fog": 0.015
+  },
+  "variants": [
+    {
+      "name": "zh",
+      "source": "deck.zh.html",
+      "scene": "builtin:rain",
+      "out": "build/zh.html",
+      "zones": [
+        {
+          "label": "为什么会积水",
+          "chapters": [
+            "为什么会积水"
+          ],
+          "mark": "cafe"
+        },
+        {
+          "label": "屋顶和建筑",
+          "chapters": [
+            "屋顶和建筑"
+          ],
+          "mark": "shop"
+        },
+        {
+          "label": "街道",
+          "chapters": [
+            "街道"
+          ],
+          "mark": "crossing"
+        },
+        {
+          "label": "公园和水体",
+          "chapters": [
+            "公园和水体"
+          ],
+          "mark": "pond"
+        },
+        {
+          "label": "预警和应对",
+          "chapters": [
+            "预警和应对"
+          ],
+          "mark": "shelter"
+        }
+      ]
+    },
+    {
+      "name": "en",
+      "source": "deck.en.html",
+      "scene": "builtin:rain",
+      "out": "build/en.html",
+      "zones": [
+        {
+          "label": "Why it floods",
+          "chapters": [
+            "Why it floods"
+          ],
+          "mark": "cafe"
+        },
+        {
+          "label": "Roofs",
+          "chapters": [
+            "Roofs"
+          ],
+          "mark": "shop"
+        },
+        {
+          "label": "Streets",
+          "chapters": [
+            "Streets"
+          ],
+          "mark": "crossing"
+        },
+        {
+          "label": "Parks & water",
+          "chapters": [
+            "Parks & water"
+          ],
+          "mark": "pond"
+        },
+        {
+          "label": "Warning",
+          "chapters": [
+            "Warning"
+          ],
+          "mark": "shelter"
+        }
+      ]
+    }
+  ]
+}

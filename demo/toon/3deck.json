@@ -1,0 +1,99 @@
+{
+  "look": {
+    "bg": "#a98aa6",
+    "accent": "#F2B27A",
+    "accent2": "#8FD3C0",
+    "dim": "#B9B4D6",
+    "fog": 0.0016,
+    "frame": 0.7
+  },
+  "variants": [
+    {
+      "name": "zh",
+      "source": "deck.zh.html",
+      "scene": "builtin:toon",
+      "out": "build/zh.html",
+      "zones": [
+        {
+          "label": "风",
+          "chapters": [
+            "风"
+          ],
+          "mark": "wind"
+        },
+        {
+          "label": "太阳",
+          "chapters": [
+            "太阳"
+          ],
+          "mark": "sun"
+        },
+        {
+          "label": "海",
+          "chapters": [
+            "海"
+          ],
+          "mark": "sea"
+        },
+        {
+          "label": "夜里怎么办",
+          "chapters": [
+            "夜里怎么办"
+          ],
+          "mark": "night"
+        },
+        {
+          "label": "省着用",
+          "chapters": [
+            "省着用"
+          ],
+          "mark": "home"
+        }
+      ]
+    },
+    {
+      "name": "en",
+      "source": "deck.en.html",
+      "scene": "builtin:toon",
+      "out": "build/en.html",
+      "zones": [
+        {
+          "label": "Wind",
+          "chapters": [
+            "Wind"
+          ],
+          "mark": "wind"
+        },
+        {
+          "label": "Sun",
+          "chapters": [
+            "Sun"
+          ],
+          "mark": "sun"
+        },
+        {
+          "label": "The sea",
+          "chapters": [
+            "The sea"
+          ],
+          "mark": "sea"
+        },
+        {
+          "label": "At night",
+          "chapters": [
+            "At night"
+          ],
+          "mark": "night"
+        },
+        {
+          "label": "Using less",
+          "chapters": [
+            "Using less"
+          ],
+          "mark": "home"
+        }
+      ]
+    }
+  ],
+  "text": "world"
+}

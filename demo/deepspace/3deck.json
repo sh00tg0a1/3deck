@@ -1,0 +1,102 @@
+{
+  "look": {
+    "bg": "#02030A",
+    "accent": "#6FD6FF",
+    "accent2": "#FFB36B",
+    "dim": "#8FA3B8",
+    "fog": 0.0004,
+    "fov": 40,
+    "frame": 0.72
+  },
+  "variants": [
+    {
+      "name": "zh",
+      "source": "deck.zh.html",
+      "scene": "builtin:deepspace",
+      "out": "build/zh.html",
+      "title_suffix": " · 深空",
+      "zones": [
+        {
+          "label": "月球",
+          "chapters": [
+            "月球"
+          ],
+          "mark": "moon"
+        },
+        {
+          "label": "火星",
+          "chapters": [
+            "火星"
+          ],
+          "mark": "mars"
+        },
+        {
+          "label": "小行星与彗星",
+          "chapters": [
+            "小行星与彗星"
+          ],
+          "mark": "asteroids"
+        },
+        {
+          "label": "外行星",
+          "chapters": [
+            "外行星"
+          ],
+          "mark": "ringed"
+        },
+        {
+          "label": "星际空间",
+          "chapters": [
+            "星际空间"
+          ],
+          "mark": "deep"
+        }
+      ]
+    },
+    {
+      "name": "en",
+      "source": "deck.en.html",
+      "scene": "builtin:deepspace",
+      "out": "build/en.html",
+      "title_suffix": " · Deep space",
+      "zones": [
+        {
+          "label": "The Moon",
+          "chapters": [
+            "The Moon"
+          ],
+          "mark": "moon"
+        },
+        {
+          "label": "Mars",
+          "chapters": [
+            "Mars"
+          ],
+          "mark": "mars"
+        },
+        {
+          "label": "Asteroids and comets",
+          "chapters": [
+            "Asteroids and comets"
+          ],
+          "mark": "asteroids"
+        },
+        {
+          "label": "The outer planets",
+          "chapters": [
+            "The outer planets"
+          ],
+          "mark": "ringed"
+        },
+        {
+          "label": "Interstellar space",
+          "chapters": [
+            "Interstellar space"
+          ],
+          "mark": "deep"
+        }
+      ]
+    }
+  ],
+  "text": "world"
+}

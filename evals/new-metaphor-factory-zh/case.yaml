@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: new-metaphor-factory-zh
+expected_outcome: |
+  The wizard runs end to end on a Chinese flat deck about a production line and writes a new factory scene.
+  The new scene uses the kit for standard objects and api.motion for ambient motion, gives each chapter its own
+  recognisable landmark, returns a subject per page, and lints clean. The built deck is one self-contained HTML file,
+  its text matches deck.html word for word, and verify.mjs passes every check including calm, clear and path.
+context:
+  scaffold_script: place-files.sh

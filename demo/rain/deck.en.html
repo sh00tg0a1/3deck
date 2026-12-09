@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a City Catches a Rainstorm</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #EEF5FC; --mute: rgba(214, 230, 246, .72); --line: rgba(170, 210, 250, .22); --acc: #ffc27a; --acc2: #9fd0ff; }
+  body { margin: 0; background: #1c232a; color: var(--ink); font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 40px; line-height: 1.25; margin: 0 0 30px; font-weight: 650; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(6, 12, 20, .62); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .card { padding: 22px 24px; }
+  .card h3 { font-size: 22px; margin: 0 0 10px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .cols { display: grid; gap: 18px; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c3x2 { grid-template-columns: repeat(3, 1fr); }
+  .narrow { width: 640px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 76px; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+  .cover .lead, .end .lead { text-shadow: 0 1px 12px rgba(0, 0, 0, .7); }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .checks { list-style: none; margin: 0; padding: 8px 22px; }
+  .checks li { padding: 11px 0 11px 30px; position: relative; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 19px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .scene b { display: block; font-size: 20px; margin-bottom: 6px; }
+  .scene { padding: 18px 20px; font-size: 15px; line-height: 1.55; color: var(--mute); }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .92em; color: var(--acc); }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+
+  /* rain deck: a few layouts of its own */
+  .slide h2 { max-width: 840px; }
+  .pts { margin: 0; padding: 0 0 0 20px; }
+  .pts li { font-size: 17px; line-height: 1.75; color: var(--mute); }
+  .card h3.big, .big h3 { font-size: 28px; margin-bottom: 12px; }
+  .note { padding: 16px 22px; font-size: 18px; line-height: 1.6; color: var(--ink); margin-top: 18px; border-left: 3px solid var(--acc); }
+  .tl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: t; }
+  .stop { counter-increment: t; padding: 20px 22px; border-top: 3px solid var(--acc); }
+  .stop::before { content: counter(t); display: block; color: var(--acc); font-size: 15px; margin-bottom: 8px; }
+  .stop h3 { font-size: 21px; margin: 0 0 8px; }
+  .stop p { font-size: 16px; line-height: 1.6; color: var(--mute); }
+  .quote { padding: 26px 30px; font-size: 28px; line-height: 1.5; border-left: 3px solid var(--acc); }
+  /* on a paper notice (data-on) the check marks and rules need ink, not the flat deck's pale accent */
+  html.d3 .d3-skin-paper .checks li::before { border-color: #2c4a6a; }
+  html.d3 .d3-skin-paper .checks li { border-bottom-color: rgba(60, 40, 10, .22); }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide cover" data-name="Cover">
+    <p class="kicker">CITIES AND RAIN</p>
+    <h1>How a City Catches a Rainstorm</h1>
+    <p class="lead narrow">Why streets flood, what roofs, streets and parks can do about it, and what to do when the rain comes.</p>
+    <p style="margin-top:26px"><span class="tag">Sponge city</span><span class="tag">Stormwater</span><span class="tag">Flood response</span></p>
+  </section>
+
+  <section class="slide" data-chapter="Why it floods">
+    <h2>Streets flood when rain cannot get away fast enough</h2>
+          <div class="glass card" data-at="puddle" style="width:270px"><h3>Hard ground</h3><p>Roofs, roads and car parks soak up almost nothing. Rain turns into runoff and rushes to the low points.</p></div>
+      <div class="glass card" data-at="manhole" style="width:270px"><h3>Pipes have a limit</h3><p>Storm drains are sized for rain up to a chosen strength. A bigger storm fills them.</p></div>
+      <div class="glass card" data-at="grate" style="width:270px"><h3>Outlets can be blocked</h3><p>When a river is high, the drains cannot empty into it. Leaves and litter can also block the inlets.</p></div>
+    <div class="foot">01 Why it floods</div>
+  </section>
+
+  <section class="slide" data-chapter="Why it floods">
+    <h2>Every stop on the water's route can jam</h2>
+    <ol class="steps glass" data-at="gutter" style="width:470px;counter-reset:s 0"><li>Lands on roofs and roads<span>barely soaks in</span></li></ol>
+    <ol class="steps glass" data-at="inlet" data-step="1" style="width:470px;counter-reset:s 1"><li>Enters a drain inlet<span>blocked by debris</span></li></ol>
+    <ol class="steps glass" data-at="manhole" data-step="2" style="width:470px;counter-reset:s 2"><li>Flows into the pipes<span>full if too small</span></li></ol>
+    <ol class="steps glass" data-at="outfall" data-step="3" style="width:470px;counter-reset:s 3"><li>Leaves to a river or sea<span>blocked by high water</span></li></ol>
+    <div class="glass note" data-at="puddle" data-step="3" style="width:400px">When any stop jams, the water comes back up onto the street.</div>
+    <div class="foot">01 Why it floods</div>
+  </section>
+
+  <section class="slide" data-chapter="Roofs">
+    <h2>Roofs are the first place to catch rain</h2>
+          <div class="glass card big" data-at="greenroof" style="width:300px"><h3>Green roofs</h3><p>A layer of soil and plants holds back part of the rain and lets the rest out slowly. In summer it also keeps the roof cooler.</p></div>
+      <div class="glass card big" data-at="barrel" style="width:300px"><h3>Rain barrels and cisterns</h3><p>Send the downpipe into a barrel or tank. Use the water on plants later, and less of it rushes into the drains at once.</p></div>
+    <div class="glass note" data-at="downpipe" data-step="1" style="width:420px">Do not point a downpipe at the pavement. Send it to a flower bed, a lawn or a barrel, where the water can go somewhere.</div>
+    <div class="foot">02 Roofs</div>
+  </section>
+
+  <section class="slide" data-chapter="Streets">
+    <h2>A street can change from a hard surface to one that drinks</h2>
+          <div class="glass card" data-at="hardroad" style="width:320px"><h3>Ordinary paving</h3><ul class="pts"><li>Rain stays on the surface and runs along the kerb</li><li>Fast flow, and a lot of water in one place</li><li>Dirt on the road is washed into the pipes</li></ul></div>
+      <div class="glass card" data-at="permeable" style="width:320px"><h3>Permeable paving and green strips</h3><ul class="pts"><li>Rain soaks into a gravel layer beneath the paving</li><li>A low strip of grass holds back part of the runoff</li><li>The flow slows and some water soaks into the soil</li><li>Plants and soil filter out some of the dirt</li></ul></div>
+    <div class="foot">03 Streets</div>
+  </section>
+
+  <section class="slide" data-chapter="Streets">
+    <h2>Cut a gap in the kerb and the rain walks into the garden</h2>
+          <div class="glass stop" data-at="kerbcut" style="width:280px"><h3>Kerb inlet</h3><p>Water from the road passes through a gap in the kerb into a planted strip beside it.</p></div>
+      <div class="glass stop" data-at="swale" data-step="1" style="width:280px"><h3>Bioswale or sunken bed</h3><p>The water slows in grass and soil and soaks down. Some of the dirt stays behind.</p></div>
+      <div class="glass stop" data-at="overflow" data-step="2" style="width:280px"><h3>Overflow</h3><p>Only when the bed is full does the extra water go into the storm drain.</p></div>
+    <div class="foot">03 Streets</div>
+  </section>
+
+  <section class="slide" data-chapter="Parks & water">
+    <div data-on="rain.pondinfo" data-skin="plaque">
+    <h2>Parks and water are the city's storage space</h2>
+    <div class="cols c3">
+      <div class="glass card big"><h3>Rain gardens</h3><p>A planted dip below the surrounding ground. It collects runoff from nearby roads and roofs and lets it soak in.</p></div>
+      <div class="glass card big"><h3>Detention ponds</h3><p>In a storm they hold the water, then release it slowly afterwards. That eases the load on the river downstream.</p></div>
+      <div class="glass card big"><h3>Wetlands</h3><p>Plants and soil slow the flow and filter the water. They are also a home for wildlife.</p></div>
+    </div>
+    </div>
+    <div class="glass note" data-step="1" style="width:860px;position:absolute;left:72px;bottom:62px">Most days they are parks and scenery. In a storm their job is to have room, and to catch the water.</div>
+    <div class="foot">04 Parks & water</div>
+  </section>
+
+  <section class="slide" data-chapter="Warning">
+    <div data-on="rain.billboard">
+    <h2>A warning buys time to act</h2>
+    <ol class="steps glass">
+      <li>Monitoring and forecasts<span>weather radar, rain gauges, river gauges</span></li>
+      <li data-step="1">Issuing warnings<span>TV, radio, phone alerts</span></li>
+      <li data-step="2">Response on the ground<span>check drains, pump out water, close dangerous roads</span></li>
+      <li data-step="3">Recovery<span>clear silt, inspect, learn from it</span></li>
+    </ol>
+    </div>
+    <div class="foot">05 Warning</div>
+  </section>
+
+  <section class="slide" data-chapter="Warning">
+    <div data-on="rain.notice">
+    <h2>What residents can do when a storm comes</h2>
+    <ul class="checks glass">
+      <li>Check the forecast, and change plans when a warning arrives</li>
+      <li>Avoid underpasses, tunnels and low roads</li>
+      <li>Never drive through floodwater</li>
+      <li data-step="1">Move valuables up and shut doors and windows</li>
+      <li data-step="2">Clear leaves from the drain outside your home beforehand</li>
+    </ul>
+    </div>
+    <div class="foot">05 Warning</div>
+  </section>
+
+  <section class="slide end" data-name="End" data-lean>
+    <h1>The rain will come again</h1>
+    <p class="lead narrow">A city cannot keep out the rain, but it can slow it down and make less of it reach the street at once.</p>
+  </section>
+
+</div>
+</body>
+</html>

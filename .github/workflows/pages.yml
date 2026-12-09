@@ -1,0 +1,49 @@
+# Build every demo deck and the landing pages (each a single HTML file) and publish them to GitHub Pages.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the demos
+        run: |
+          set -e
+          python3 site/make.py _site
+          for cfg in demo/*/3deck.json; do
+            dir=$(dirname "$cfg"); name=$(basename "$dir")
+            python3 skills/3deck/scripts/build.py "$cfg"
+            mkdir -p "_site/demo/$name"
+            cp "$dir"/build/*.html "_site/demo/$name/"
+          done
+          # every page is one self-contained HTML file
+          python3 -c "import sys; sys.path.insert(0, 'skills/3deck/scripts'); import build; [build.check_single_file(open(f, encoding='utf-8').read()) for f in sys.argv[1:]]" $(find _site -name '*.html')
+          find _site -type f | sort
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

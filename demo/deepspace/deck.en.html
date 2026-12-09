@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaving Earth: a short history of deep-space exploration</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #EEF5FC; --mute: rgba(214, 230, 246, .72); --line: rgba(170, 210, 250, .22); --acc: #4FD8FF; --acc2: #3BE0A0; }
+  body { margin: 0; background: #04060A; color: var(--ink); font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 40px; line-height: 1.25; margin: 0 0 30px; font-weight: 650; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(6, 12, 20, .62); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .card { padding: 22px 24px; }
+  .card h3 { font-size: 22px; margin: 0 0 10px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .cols { display: grid; gap: 18px; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c3x2 { grid-template-columns: repeat(3, 1fr); }
+  .narrow { width: 640px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 76px; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+  .cover .lead, .end .lead { text-shadow: 0 1px 12px rgba(0, 0, 0, .7); }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .checks { list-style: none; margin: 0; padding: 8px 22px; }
+  .checks li { padding: 11px 0 11px 30px; position: relative; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 19px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .scene b { display: block; font-size: 20px; margin-bottom: 6px; }
+  .scene { padding: 18px 20px; font-size: 15px; line-height: 1.55; color: var(--mute); }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .92em; color: var(--acc); }
+
+  .stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .stat .glass { padding: 22px 24px; }
+  .stat .n { font-size: 46px; font-weight: 700; color: var(--acc); line-height: 1.1; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+  .stat p { font-size: 17px; line-height: 1.55; color: var(--mute); }
+  .tl { list-style: none; margin: 0; padding: 6px 26px; }
+  .tl li { display: grid; grid-template-columns: 96px 1fr; gap: 18px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 19px; line-height: 1.5; }
+  .tl li:last-child { border-bottom: 0; }
+  .tl b { color: var(--acc); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .quote { padding: 28px 32px; font-size: 26px; line-height: 1.6; }
+  .quote small { display: block; margin-top: 14px; font-size: 16px; color: var(--mute); }
+  /* pinned pages: each card is a direct child of the slide so the 3D version can pin it to an object; flat, they stack */
+  .slide { counter-reset: s; }
+  .slide > [data-at] { width: 700px; margin-bottom: 10px; }
+  .slide > .stp, .slide > .tlrow { padding: 12px 22px; font-size: 19px; line-height: 1.45; }
+  .slide > .stp { counter-increment: s; display: flex; gap: 16px; align-items: baseline; font-size: 20px; }
+  .slide > .stp::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .slide > .stp span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .slide > .tlrow { display: grid; grid-template-columns: 96px 1fr; gap: 18px; }
+  .slide > .tlrow b { color: var(--acc); font-weight: 600; }
+  .slide > .stc { padding: 14px 24px; }
+  .slide > .stc .n { font-size: 36px; font-weight: 700; color: var(--acc); line-height: 1.1; margin-bottom: 4px; }
+  .slide > .stc p { font-size: 17px; line-height: 1.5; color: var(--mute); }
+  .slide > .card { padding: 14px 22px; }
+  .slide > .quote { padding: 18px 26px; font-size: 20px; line-height: 1.5; }
+  .slide > .quote small { display: block; font-size: 16px; color: var(--mute); }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide cover" data-name="Cover" data-lean>
+    <p class="kicker">A SHORT HISTORY OF DEEP-SPACE EXPLORATION</p>
+    <h1>Leaving<br>Earth</h1>
+    <p class="lead narrow">From the nearest world to the farthest machine we have sent, and how far each step took us.</p>
+    <p style="margin-top:26px"><span class="tag">Moon</span><span class="tag">Mars</span><span class="tag">Small bodies</span><span class="tag">Outer planets</span><span class="tag">Interstellar</span></p>
+  </section>
+
+  <section class="slide" data-chapter="The Moon">
+    <h2>The Moon came first, and it is still the only world people have walked on</h2>
+      <div class="glass card" data-at="moon.lander" data-side="down"><h3>Robots went first</h3><p>From the late 1950s, Soviet and American probes flew past, crashed into, and finally soft-landed on the Moon, returning the first close-up pictures.</p></div>
+      <div class="glass card" data-at="moon.site" data-step="1"><h3>1969: a crewed landing</h3><p>The Apollo 11 astronauts stepped onto the surface. Twelve people in all have walked there.</p></div>
+      <div class="glass card" data-at="moon.sample" data-step="2"><h3>Rocks came home</h3><p>Apollo returned hundreds of kilograms of lunar samples that are still being studied.</p></div>
+    <div class="foot">01 The Moon</div>
+  </section>
+
+  <section class="slide" data-chapter="The Moon">
+    <h2>Now we are going back, this time to stay for longer</h2>
+      <div class="glass card" data-at="moon.lander"><h3>Robotic missions are busy again</h3><p>China&rsquo;s Chang&rsquo;e missions landed on the far side and returned lunar soil; India and Japan have also landed on the surface.</p></div>
+      <div class="glass card" data-at="moon.outpost"><h3>Crewed flights restart</h3><p>NASA&rsquo;s Artemis programme plans to return astronauts to the Moon, and to use it as practice for missions farther out.</p></div>
+    <div class="foot">01 The Moon</div>
+  </section>
+
+  <section class="slide" data-chapter="Mars">
+    <h2>Mars already hosts a small fleet of robots</h2>
+      <div class="glass stp" data-at="mars.orbiter">Orbiters circle first and map the whole planet<span>from above</span></div>
+      <div class="glass stp" data-at="mars.rover" data-step="1">Landers and rovers drive, drill and analyse rock<span>on the ground</span></div>
+      <div class="glass stp" data-at="mars.rover.arm" data-step="2">NASA&rsquo;s Perseverance seals rock cores in tubes<span>for a return trip</span></div>
+      <div class="glass stp" data-at="mars.site" data-step="3">China&rsquo;s Zhurong landed in 2021 with Tianwen-1<span>China&rsquo;s first Mars landing</span></div>
+    <div class="foot">02 Mars</div>
+  </section>
+
+  <section class="slide" data-chapter="Mars">
+    <h2>The question on Mars is what it used to be like</h2>
+      <div class="glass card" data-at="mars.channel"><h3>Water left its mark</h3><p>Dry river channels, lake beds and water-formed minerals show that liquid water once ran across the surface.</p></div>
+      <div class="glass card" data-at="mars.rover"><h3>Next: bring samples home</h3><p>NASA and ESA have studied a plan to return the cores Perseverance has set aside, for laboratory analysis that no rover can do.</p></div>
+    <div class="foot">02 Mars</div>
+  </section>
+
+  <section class="slide" data-chapter="Asteroids and comets">
+    <h2>Small bodies hold the early Solar System&rsquo;s raw material, and samples have come home</h2>
+      <div class="glass card" data-at="asteroid.sampler"><h3>Hayabusa and Hayabusa2</h3><p>JAXA&rsquo;s probes brought back material from asteroids Itokawa and Ryugu.</p></div>
+      <div class="glass card" data-at="asteroid.arm" data-step="1"><h3>OSIRIS-REx</h3><p>NASA&rsquo;s probe collected a sample from asteroid Bennu, and its capsule has returned to Earth.</p></div>
+      <div class="glass card" data-at="asteroid.orbiter" data-step="2"><h3>Rosetta</h3><p>ESA&rsquo;s probe orbited a comet for two years and put a lander on its surface.</p></div>
+    <div class="foot">03 Asteroids and comets</div>
+  </section>
+
+  <section class="slide" data-chapter="The outer planets">
+    <h2>The outer planets take years to reach, so each mission has to do a lot</h2>
+      <div class="glass tlrow" data-at="probe.dish"><b>Voyager</b>Two probes used planetary gravity to keep speeding up, passing Jupiter and Saturn; Voyager 2 also flew by Uranus and Neptune.</div>
+      <div class="glass tlrow" data-at="planet"><b>Galileo</b>The first spacecraft to orbit Jupiter, studying the planet and its moons.</div>
+      <div class="glass tlrow" data-at="planet.rings"><b>Cassini</b>Worked at Saturn for years and released Europe&rsquo;s Huygens lander onto Titan.</div>
+      <div class="glass tlrow" data-at="probe.orbiter"><b>Juno</b>Went into a polar orbit around Jupiter to measure its atmosphere and magnetic field up close.</div>
+    <div class="foot">04 The outer planets</div>
+  </section>
+
+  <section class="slide" data-chapter="Interstellar space">
+    <h2>In 2012 Voyager 1 left the heliosphere</h2>
+      <div class="glass stc" data-at="probe.voyager"><div class="n">1977</div><p>Voyager 1 and 2 are launched</p></div>
+      <div class="glass stc" data-at="probe.voyager.dish" data-step="1"><div class="n">2012</div><p>Voyager 1 enters interstellar space</p></div>
+      <div class="glass stc" data-at="probe.voyager2" data-step="2"><div class="n">2018</div><p>Voyager 2 follows it out</p></div>
+    <div class="foot">05 Interstellar space</div>
+  </section>
+
+  <section class="slide" data-chapter="Interstellar space">
+    <h2>Voyager 1 is farthest out; both still send data home</h2>
+    <div class="glass quote" data-at="probe.voyager.power">Every signal takes a very long time to reach Earth. Power from the nuclear batteries falls year by year, so instruments are being switched off one at a time.</div>
+    <div class="glass quote" data-at="probe.voyager.record"><small>Each Voyager also carries a gold-plated record of the sounds and images of Earth.</small></div>
+    <div class="foot">05 Interstellar space</div>
+  </section>
+
+  <section class="slide end" data-name="End" data-lean>
+    <h1>The next leg<br>is farther</h1>
+    <p class="lead narrow">Crewed Moon landings, Mars samples, small-body sampling, outer-planet orbiters. Each one sends a probe a little farther out.</p>
+  </section>
+
+</div>
+</body>
+</html>

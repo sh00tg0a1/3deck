@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a Data Platform Is Built, Layer by Layer</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #EEF5FC; --mute: rgba(214, 230, 246, .72); --line: rgba(170, 210, 250, .22); --acc: #4FD8FF; --acc2: #3BE0A0; }
+  body { margin: 0; background: #04060A; color: var(--ink); font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 40px; line-height: 1.25; margin: 0 0 30px; font-weight: 650; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(6, 12, 20, .62); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .card { padding: 22px 24px; }
+  .card h3 { font-size: 22px; margin: 0 0 10px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .cols { display: grid; gap: 18px; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c3x2 { grid-template-columns: repeat(3, 1fr); }
+  .narrow { width: 640px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 76px; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+  .cover .lead, .end .lead { text-shadow: 0 1px 12px rgba(0, 0, 0, .7); }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .checks { list-style: none; margin: 0; padding: 8px 22px; }
+  .checks li { padding: 11px 0 11px 30px; position: relative; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 19px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .scene b { display: block; font-size: 20px; margin-bottom: 6px; }
+  .scene { padding: 18px 20px; font-size: 15px; line-height: 1.55; color: var(--mute); }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .92em; color: var(--acc); }
+  .stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .stat .glass { padding: 22px 24px; }
+  .stat .n { font-size: 44px; font-weight: 700; color: var(--acc); line-height: 1.1; margin-bottom: 8px; }
+  .stat p { font-size: 16px; line-height: 1.55; color: var(--mute); }
+  .stat h3 { font-size: 19px; margin: 0 0 8px; }
+  .quote { padding: 26px 30px; font-size: 26px; line-height: 1.5; border-left: 3px solid var(--acc); }
+  .note { margin-top: 16px; padding: 16px 22px; font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .flow { display: flex; align-items: stretch; gap: 10px; }
+  .flow .glass { flex: 1; padding: 16px 16px; font-size: 16px; line-height: 1.5; color: var(--mute); }
+  .flow .glass b { display: block; color: var(--ink); font-size: 19px; margin-bottom: 6px; }
+  .flow .arr { align-self: center; color: var(--acc); font-size: 22px; }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide cover" data-name="Cover">
+    <p class="kicker">DATA PLATFORM BASICS</p>
+    <h1>How a data platform<br>is built, layer by layer</h1>
+    <p class="lead narrow">Five layers, from storage to intelligence. Each one stands on the one below.</p>
+  </section>
+
+  <section class="slide" data-chapter="Storage">
+    <h2>Storage is the foundation: data must first be kept safely</h2>
+    <div class="glass card" data-at="storage.file" style="width:270px"><h3>Files and objects</h3><p>Cheap and huge, good for raw data and logs. Access is by path; there is no notion of a table.</p></div>
+    <div class="glass card" data-at="storage.tables" style="width:270px"><h3>Tables and databases</h3><p>Fields, types and indexes. Built for querying and updating by condition.</p></div>
+    <div class="glass card" data-at="storage.formats" data-side="left" style="width:270px"><h3>File formats</h3><p>Columnar formats read fast and compress well; row formats write fast. A wrong choice slows every layer above.</p></div>
+    <div class="foot">01 Storage</div>
+  </section>
+
+  <section class="slide" data-chapter="Storage">
+    <div data-on="storage.console">
+      <h2>If storage breaks, nothing above it can be trusted</h2>
+      <ol class="steps glass">
+        <li>Data is not lost<span>replicas or erasure coding</span></li>
+        <li>Data is not corrupted<span>checksums, verifiable writes</span></li>
+        <li data-step="1">Writes are not half-done<span>transactions or atomic commits</span></li>
+        <li data-step="2">Data can be read back<span>agreed format and schema</span></li>
+      </ol>
+    </div>
+    <div class="foot">02 Storage</div>
+  </section>
+
+  <section class="slide" data-chapter="Compute">
+    <h2>Compute turns raw data into usable data</h2>
+    <div class="glass card" data-at="compute.batch" style="width:300px"><h3>Batch</h3><p>Process a large chunk at once, hourly or daily. High throughput and low cost, with delay. Fits reports and historical recomputation.</p></div>
+    <div class="glass card" data-at="compute.stream" style="width:300px"><h3>Streaming</h3><p>Process data as it arrives, with delays of seconds. Fits monitoring, fraud checks and alerts. You must handle late and duplicate events.</p></div>
+    <p class="note glass" data-at="compute.rack" style="width:360px">The two are not exclusive. Most platforms run both. What matters is not writing the same logic twice and not getting different answers.</p>
+    <div class="foot">03 Compute</div>
+  </section>
+
+  <section class="slide" data-chapter="Compute">
+    <div data-on="compute.console">
+      <h2>Scheduling decides which job runs, and when</h2>
+      <div class="flow">
+        <div class="glass"><b>Extract</b>Pull from source systems</div><div class="arr">→</div>
+        <div class="glass" data-step="1"><b>Clean</b>Dedupe, fill gaps, unify formats</div><div class="arr" data-step="1">→</div>
+        <div class="glass" data-step="2"><b>Aggregate</b>Roll up by subject</div><div class="arr" data-step="2">→</div>
+        <div class="glass" data-step="3"><b>Publish</b>Hand over downstream</div>
+      </div>
+      <p class="note glass">Jobs depend on each other: downstream cannot start until upstream finishes. A scheduler must retry, backfill, and alert a person when a job fails.</p>
+    </div>
+    <div class="foot">04 Compute</div>
+  </section>
+
+  <section class="slide" data-chapter="Semantics">
+    <h2>A semantic layer makes everyone mean the same thing</h2>
+    <div class="quote glass" data-at="semantic.term" style="width:430px; font-size:20px; padding:18px 22px">To sales, a "customer" placed an order. To finance, a "customer" has paid. When the numbers disagree, the math is often fine; the definitions differ.</div>
+    <p class="note glass" data-at="semantic.metric" style="width:380px">The semantic layer defines business entities (customer, order, product) and metrics (revenue, retention) once, states the rules, and lets people and systems share them.</p>
+    <div class="foot">05 Semantics</div>
+  </section>
+
+  <section class="slide" data-chapter="Semantics">
+    <h2>Lineage shows where a number came from and who it affects</h2>
+    <div class="glass card" data-at="semantic.up" style="width:260px"><h3>Trace upstream</h3><p>When a report looks wrong, follow lineage back to the table or job that caused it.</p></div>
+    <div class="glass card" data-at="semantic.down" style="width:260px"><h3>Assess downstream</h3><p>Before changing a field, see which tables, reports and models depend on it.</p></div>
+    <div class="glass card" data-at="semantic.trust" style="width:260px"><h3>Show trust</h3><p>Record the source, the owner and the last update, so users can judge whether to rely on it.</p></div>
+    <div class="foot">06 Semantics</div>
+  </section>
+
+  <section class="slide" data-chapter="Applications">
+    <h2>Applications put data in the hands of people and systems</h2>
+    <div class="glass card" data-at="app.dash" style="width:260px"><h3>Dashboards</h3><p>Managers and analysts watch trends and compare. Read-heavy, and the definitions must stay stable.</p></div>
+    <div class="glass card" data-at="app.apps" style="width:260px"><h3>Operational apps</h3><p>Frontline staff act on data: approve, dispatch, count stock. They need timely and reliable data.</p></div>
+    <div class="glass card" data-at="app.api" style="width:260px"><h3>APIs</h3><p>Other systems fetch data by contract. They need permissions, rate limits and versioning.</p></div>
+    <p class="note glass" data-at="app.base" style="width:380px">Applications rest on the semantic layer: with one set of definitions, dashboards and APIs give the same numbers.</p>
+    <div class="foot">07 Applications</div>
+  </section>
+
+  <section class="slide" data-chapter="Intelligence">
+    <div data-on="ai.screen">
+      <h2>What models and agents can do depends on the layers beneath them</h2>
+      <div class="stat">
+        <div class="glass"><h3>They need data</h3><p>Training and retrieval both read data. If storage is unreliable, the model learns the wrong thing.</p></div>
+        <div class="glass" data-step="1"><h3>They need definitions</h3><p>To answer "what was revenue last quarter", an agent must know what revenue means. That is the semantic layer's job.</p></div>
+        <div class="glass" data-step="2"><h3>They need an exit</h3><p>Results go out through applications and APIs, with a record kept so errors can be traced.</p></div>
+      </div>
+      <p class="note glass">Intelligence is the top layer. It amplifies the quality of every layer below, and also their problems.</p>
+    </div>
+    <div class="foot">08 Intelligence</div>
+  </section>
+
+  <section class="slide end" data-name="End">
+    <p class="kicker">SUMMARY</p>
+    <h1>Make the layer below solid, then build up</h1>
+    <p class="lead narrow">Storage, compute, semantics, applications, intelligence. Each layer is only as useful as the one beneath it.</p>
+  </section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" width="640" height="200" role="img" aria-label="3deck">
+  <defs>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5"/>
+    </filter>
+  </defs>
+  <rect width="640" height="200" rx="36" fill="#05070B"/>
+  <g fill="none" stroke-linejoin="round" transform="translate(-2 14) scale(.78)">
+    <path d="M86 56 L198 44 L198 108 L86 120 Z" stroke="#8FA3B8" stroke-opacity=".35" stroke-width="3.5"/>
+    <path d="M70 84 L182 72 L182 136 L70 148 Z" stroke="#3BE0A0" stroke-opacity=".6" stroke-width="4"/>
+    <path d="M54 112 L86 56 M166 100 L198 44 M166 164 L198 108 M54 176 L86 120" stroke="#4FD8FF" stroke-opacity=".28" stroke-width="2.4"/>
+    <path d="M54 112 L166 100 L166 164 L54 176 Z" stroke="#4FD8FF" stroke-width="10" stroke-opacity=".55" filter="url(#glow)"/>
+    <path d="M54 112 L166 100 L166 164 L54 176 Z" stroke="#BFF2FF" stroke-width="4.5"/>
+  </g>
+  <text x="196" y="128" font-family="'SF Pro Display','Inter','Helvetica Neue',Arial,sans-serif" font-size="96" font-weight="700" letter-spacing="-2">
+    <tspan fill="#4FD8FF">3</tspan><tspan fill="#EAF2FA">deck</tspan>
+  </text>
+</svg>

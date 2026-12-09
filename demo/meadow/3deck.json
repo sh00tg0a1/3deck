@@ -1,0 +1,99 @@
+{
+  "look": {
+    "bg": "#8b7384",
+    "accent": "#f0c987",
+    "accent2": "#a9c28f",
+    "dim": "#c9b8a6",
+    "fog": 0.0026,
+    "frame": 0.7
+  },
+  "variants": [
+    {
+      "name": "zh",
+      "source": "deck.zh.html",
+      "scene": "builtin:meadow",
+      "out": "build/zh.html",
+      "zones": [
+        {
+          "label": "招待访客",
+          "chapters": [
+            "花为什么要招待访客"
+          ],
+          "mark": "stone"
+        },
+        {
+          "label": "访客们",
+          "chapters": [
+            "访客们"
+          ],
+          "mark": "tree"
+        },
+        {
+          "label": "花的信号",
+          "chapters": [
+            "花的信号"
+          ],
+          "mark": "gate"
+        },
+        {
+          "label": "麻烦",
+          "chapters": [
+            "它们遇到的麻烦"
+          ],
+          "mark": "lookout"
+        },
+        {
+          "label": "留一片草地",
+          "chapters": [
+            "留一片草地"
+          ],
+          "mark": "windmill"
+        }
+      ]
+    },
+    {
+      "name": "en",
+      "source": "deck.en.html",
+      "scene": "builtin:meadow",
+      "out": "build/en.html",
+      "zones": [
+        {
+          "label": "Courting",
+          "chapters": [
+            "Why flowers court visitors"
+          ],
+          "mark": "stone"
+        },
+        {
+          "label": "Visitors",
+          "chapters": [
+            "The visitors"
+          ],
+          "mark": "tree"
+        },
+        {
+          "label": "Signals",
+          "chapters": [
+            "Signals"
+          ],
+          "mark": "gate"
+        },
+        {
+          "label": "Trouble",
+          "chapters": [
+            "Trouble"
+          ],
+          "mark": "lookout"
+        },
+        {
+          "label": "Leave a meadow",
+          "chapters": [
+            "Leave a meadow"
+          ],
+          "mark": "windmill"
+        }
+      ]
+    }
+  ],
+  "text": "world"
+}

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>城市怎样接住一场暴雨</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #EEF5FC; --mute: rgba(214, 230, 246, .72); --line: rgba(170, 210, 250, .22); --acc: #ffc27a; --acc2: #9fd0ff; }
+  body { margin: 0; background: #1c232a; color: var(--ink); font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 40px; line-height: 1.25; margin: 0 0 30px; font-weight: 650; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(6, 12, 20, .62); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .card { padding: 22px 24px; }
+  .card h3 { font-size: 22px; margin: 0 0 10px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .cols { display: grid; gap: 18px; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c3x2 { grid-template-columns: repeat(3, 1fr); }
+  .narrow { width: 640px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 76px; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+  .cover .lead, .end .lead { text-shadow: 0 1px 12px rgba(0, 0, 0, .7); }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .checks { list-style: none; margin: 0; padding: 8px 22px; }
+  .checks li { padding: 11px 0 11px 30px; position: relative; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 19px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .scene b { display: block; font-size: 20px; margin-bottom: 6px; }
+  .scene { padding: 18px 20px; font-size: 15px; line-height: 1.55; color: var(--mute); }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .92em; color: var(--acc); }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+
+  /* rain deck: a few layouts of its own */
+  .slide h2 { max-width: 840px; }
+  .pts { margin: 0; padding: 0 0 0 20px; }
+  .pts li { font-size: 17px; line-height: 1.75; color: var(--mute); }
+  .card h3.big, .big h3 { font-size: 28px; margin-bottom: 12px; }
+  .note { padding: 16px 22px; font-size: 18px; line-height: 1.6; color: var(--ink); margin-top: 18px; border-left: 3px solid var(--acc); }
+  .tl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: t; }
+  .stop { counter-increment: t; padding: 20px 22px; border-top: 3px solid var(--acc); }
+  .stop::before { content: counter(t); display: block; color: var(--acc); font-size: 15px; margin-bottom: 8px; }
+  .stop h3 { font-size: 21px; margin: 0 0 8px; }
+  .stop p { font-size: 16px; line-height: 1.6; color: var(--mute); }
+  .quote { padding: 26px 30px; font-size: 28px; line-height: 1.5; border-left: 3px solid var(--acc); }
+  /* on a paper notice (data-on) the check marks and rules need ink, not the flat deck's pale accent */
+  html.d3 .d3-skin-paper .checks li::before { border-color: #2c4a6a; }
+  html.d3 .d3-skin-paper .checks li { border-bottom-color: rgba(60, 40, 10, .22); }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide cover" data-name="封面">
+    <p class="kicker">城市与雨</p>
+    <h1>城市怎样接住一场暴雨</h1>
+    <p class="lead narrow">从积水的原因，到屋顶、街道和公园里的办法，再到雨来之前该做什么。</p>
+    <p style="margin-top:26px"><span class="tag">海绵城市</span><span class="tag">雨水管理</span><span class="tag">防汛</span></p>
+  </section>
+
+  <section class="slide" data-chapter="为什么会积水">
+    <h2>积水，多半是雨水来不及走</h2>
+          <div class="glass card" data-at="puddle" style="width:270px"><h3>地面几乎不吸水</h3><p>屋顶、马路和停车场都是硬面，落下的雨很快变成地表径流，涌向低处。</p></div>
+      <div class="glass card" data-at="manhole" style="width:270px"><h3>管网有设计上限</h3><p>雨水管是按一定强度的降雨设计的。遇到更大的雨，管道就会满。</p></div>
+      <div class="glass card" data-at="grate" style="width:270px"><h3>出口不一定通畅</h3><p>河湖水位高时，管网里的水排不出去。落叶和垃圾堵住雨水口，水也进不去。</p></div>
+    <div class="foot">01 为什么会积水</div>
+  </section>
+
+  <section class="slide" data-chapter="为什么会积水">
+    <h2>雨水的路线，每一站都可能卡住</h2>
+    <ol class="steps glass" data-at="gutter" style="width:470px;counter-reset:s 0"><li>落在屋顶和路面<span>几乎不渗入</span></li></ol>
+    <ol class="steps glass" data-at="inlet" data-step="1" style="width:470px;counter-reset:s 1"><li>流进雨水口<span>被杂物堵住就进不去</span></li></ol>
+    <ol class="steps glass" data-at="manhole" data-step="2" style="width:470px;counter-reset:s 2"><li>进入地下管网<span>超过管径就会满</span></li></ol>
+    <ol class="steps glass" data-at="outfall" data-step="3" style="width:470px;counter-reset:s 3"><li>排入河湖<span>水位高时排不出</span></li></ol>
+    <div class="glass note" data-at="puddle" data-step="3" style="width:400px">任何一站卡住，水都会回到街面上。</div>
+    <div class="foot">01 为什么会积水</div>
+  </section>
+
+  <section class="slide" data-chapter="屋顶和建筑">
+    <h2>屋顶是接雨的第一站</h2>
+          <div class="glass card big" data-at="greenroof" style="width:300px"><h3>绿色屋顶</h3><p>屋顶铺上土层和植物，雨水先被留住一部分，剩下的慢慢流出。屋面夏天也更凉。</p></div>
+      <div class="glass card big" data-at="barrel" style="width:300px"><h3>雨水桶和蓄水池</h3><p>把落水管的水接进桶或池里存起来，雨后浇花、冲洗。一时涌进管网的水就少了。</p></div>
+    <div class="glass note" data-at="downpipe" data-step="1" style="width:420px">落水管不直接接到路面，改接到花坛、草地或蓄水桶，雨水就有地方去。</div>
+    <div class="foot">02 屋顶和建筑</div>
+  </section>
+
+  <section class="slide" data-chapter="街道">
+    <h2>街道可以从硬路面变成会渗水的路面</h2>
+          <div class="glass card" data-at="hardroad" style="width:320px"><h3>传统硬路面</h3><ul class="pts"><li>雨水留在表面，沿路缘流走</li><li>流速快，水量集中</li><li>路面上的污物一起冲进管网</li></ul></div>
+      <div class="glass card" data-at="permeable" style="width:320px"><h3>透水路面和绿化带</h3><ul class="pts"><li>雨水渗进铺装下面的碎石层</li><li>低洼的草带拦住一部分径流</li><li>水流变慢，一部分渗入土中</li><li>植物和土壤能过滤部分污物</li></ul></div>
+    <div class="foot">03 街道</div>
+  </section>
+
+  <section class="slide" data-chapter="街道">
+    <h2>路缘开个口，雨水就走进绿地</h2>
+          <div class="glass stop" data-at="kerbcut" style="width:280px"><h3>路缘开口</h3><p>路面的水从路缘的缺口，流进道路旁的绿带。</p></div>
+      <div class="glass stop" data-at="swale" data-step="1" style="width:280px"><h3>植草沟和下凹绿地</h3><p>水在草和土里变慢、下渗，污物被留下一部分。</p></div>
+      <div class="glass stop" data-at="overflow" data-step="2" style="width:280px"><h3>溢流口</h3><p>绿地蓄满了，多余的水才进入雨水管。</p></div>
+    <div class="foot">03 街道</div>
+  </section>
+
+  <section class="slide" data-chapter="公园和水体">
+    <div data-on="rain.pondinfo" data-skin="plaque">
+    <h2>公园和水体是城市的储水空间</h2>
+    <div class="cols c3">
+      <div class="glass card big"><h3>雨花园</h3><p>低于周围地面的种植区，收集附近路面和屋顶的雨水，让它渗入土里。</p></div>
+      <div class="glass card big"><h3>调蓄池塘</h3><p>暴雨时先把水存起来，雨后再慢慢放出，减轻下游河道的压力。</p></div>
+      <div class="glass card big"><h3>湿地</h3><p>水生植物和土壤减慢水流，过滤水里的污物，也是动植物的栖息地。</p></div>
+    </div>
+    </div>
+    <div class="glass note" data-step="1" style="width:860px;position:absolute;left:72px;bottom:62px">平时，它们是公园和风景。暴雨时，它们的任务是留出空位，把水接住。</div>
+    <div class="foot">04 公园和水体</div>
+  </section>
+
+  <section class="slide" data-chapter="预警和应对">
+    <div data-on="rain.billboard">
+    <h2>预警把时间留给应对</h2>
+    <ol class="steps glass">
+      <li>监测和预报<span>气象雷达、雨量站、水位站</span></li>
+      <li data-step="1">发布预警<span>电视、广播、手机通知</span></li>
+      <li data-step="2">现场应对<span>巡查排水口、抽排积水、封闭危险路段</span></li>
+      <li data-step="3">雨后恢复<span>清淤、检查设施、总结经验</span></li>
+    </ol>
+    </div>
+    <div class="foot">05 预警和应对</div>
+  </section>
+
+  <section class="slide" data-chapter="预警和应对">
+    <div data-on="rain.notice">
+    <h2>暴雨来时，居民能做的几件事</h2>
+    <ul class="checks glass">
+      <li>提前看预报，收到预警后调整出行</li>
+      <li>避开地下通道、下穿隧道和低洼路段</li>
+      <li>不要驾车涉过积水的路面</li>
+      <li data-step="1">把贵重物品搬到高处，关好门窗</li>
+      <li data-step="2">平时清理门前的落叶，别让雨水口堵住</li>
+    </ul>
+    </div>
+    <div class="foot">05 预警和应对</div>
+  </section>
+
+  <section class="slide end" data-name="结尾" data-lean>
+    <h1>雨会再来</h1>
+    <p class="lead narrow">城市挡不住雨，但可以让雨慢一点、少一点地涌进街道。</p>
+  </section>
+
+</div>
+</body>
+</html>

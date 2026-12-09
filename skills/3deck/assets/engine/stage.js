@@ -1,0 +1,773 @@
+/* 3deck stage: one three.js world behind the slides and one camera that travels between slide views.
+ *
+ * A scene file registers itself before this file runs:
+ *   window.D3SCENE = function (THREE, api) { ...build into api.scene...; return { view, travel?, tick? } }
+ * See references/scene-contract.md for the full contract.
+ *
+ * Camera state: {x, y, z, d, yaw, pitch, fx}
+ *   x/y/z  the point the camera looks at (world units)
+ *   d      distance from that point
+ *   yaw    degrees around +Y (0 = camera on +Z looking toward -Z)
+ *   pitch  degrees above the target's horizon (positive = looking down at it)
+ *   fx     where the target sits across the screen, 0..1 (0.5 = centre). Lets the scene stand beside the text.
+ */
+(function () {
+  var root = document.documentElement;
+  var deck = window.deck;
+  var cfg = window.__3DECK__ || {};
+  var look = cfg.look || {};
+  if (!deck) return;
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var motion = !reduce;
+  var fail = function (why) {
+    root.classList.add('no3d');
+    window.__3deck = { ok: false, why: why, state: function () { return { moving: false, ok: false }; } };
+  };
+  if (!window.THREE || typeof window.D3SCENE !== 'function') return fail('no THREE or no scene');
+  var THREE = window.THREE;
+
+  // --- renderer: full window, behind the 1280×720 stage ---
+  var canvas = document.createElement('canvas');
+  canvas.id = 'd3-gl';
+  canvas.setAttribute('data-3deck', '');
+  canvas.setAttribute('aria-hidden', 'true');
+  var renderer;
+  // probe first: three.js logs an error of its own when it cannot get a context
+  if (!(canvas.getContext('webgl2') || canvas.getContext('webgl'))) return fail('WebGL unavailable');
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  } catch (e) { return fail('WebGL unavailable'); }
+  if (!renderer.getContext()) return fail('WebGL unavailable');
+  document.body.insertBefore(canvas, document.body.firstChild);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  var BG = new THREE.Color(look.bg || '#04060A');
+  renderer.setClearColor(BG, 1);
+
+  if (look.bg && !root.style.backgroundColor) root.style.backgroundColor = look.bg;   // what the dissolve fades to
+  var scene = new THREE.Scene();
+  scene.background = BG;
+  if (look.fog !== 0) scene.fog = new THREE.FogExp2(BG.getHex(), look.fog || 0.0016);
+  var cam = new THREE.PerspectiveCamera(look.fov || 42, 16 / 9, 0.5, 20000);
+  var W = 1, H = 1;
+  var size = function () {
+    W = window.innerWidth; H = window.innerHeight;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(W, H, false);
+    cam.aspect = W / H;
+    cam.updateProjectionMatrix();
+    // the view offset is in screen pixels: redo it for the new size, or a still camera keeps the old framing
+    if (cur) cam.setViewOffset(W, H, (0.5 - cur.fx) * W, 0, W, H);
+    dirty = true;
+  };
+
+  // --- helpers handed to the scene ---
+  var seeded = function (a) {
+    return function () {
+      a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  };
+  // A soft radial falloff written pixel by pixel: white RGB, only alpha varies.
+  // Not a canvas gradient: browsers dither gradients per channel, and un-premultiplying the faint outer ring
+  // blows that dither up into pure red/green/blue specks that shimmer on real GPUs.
+  var radialTex = function (stops, size) {
+    size = size || 128;
+    var data = new Uint8Array(size * size * 4), h = size / 2;
+    var at = function (u) {
+      for (var k = 1; k < stops.length; k++) {
+        if (u <= stops[k][0]) { var a = stops[k - 1], b = stops[k], f = (u - a[0]) / (b[0] - a[0]); f = f * f * (3 - 2 * f); return a[1] + (b[1] - a[1]) * f; }
+      }
+      return stops[stops.length - 1][1];
+    };
+    for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) {
+      var i = (y * size + x) * 4, u = Math.min(1, Math.hypot(x + 0.5 - h, y + 0.5 - h) / h);
+      data[i] = data[i + 1] = data[i + 2] = 255; data[i + 3] = Math.round(255 * at(u));
+    }
+    var t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    t.needsUpdate = true; return t;
+  };
+  var glowTex = radialTex([[0, 1], [0.18, 0.55], [0.5, 0.12], [1, 0]]);
+  var additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false };
+  var api = {
+    THREE: THREE, scene: scene, camera: cam, renderer: renderer, cfg: cfg,
+    look: { bg: look.bg || '#04060A', accent: look.accent || '#4FD8FF', accent2: look.accent2 || '#3BE0A0', dim: look.dim || '#8FA3B8' },
+    // mark: an optional hint from the config for which landmark this zone gets (each scene documents its own marks)
+    zones: (cfg.zones || []).map(function (z, k) { return { index: k, label: z.label || (z.chapters || [])[0] || ('Z' + (k + 1)), chapters: z.chapters || [], slots: 0, mark: z.mark || '' }; }),
+    rnd: seeded,
+    glowTex: glowTex,
+    // radialTex([[0, 1], [0.5, 0.2], [1, 0]]): a clean alpha falloff for halos, light pools and soft spots
+    radialTex: radialTex,
+    // A soft additive halo: the cheap way to make a line or a node read as glowing.
+    glow: function (color, sizeU, opacity) {
+      var s = new THREE.Sprite(new THREE.SpriteMaterial(Object.assign({ map: glowTex, color: color, opacity: opacity == null ? 1 : opacity, fog: false }, additive)));
+      s.scale.set(sizeU, sizeU, 1);
+      return s;
+    },
+    lineMat: function (color, opacity) {
+      return new THREE.LineBasicMaterial(Object.assign({ color: color, opacity: opacity == null ? 1 : opacity }, additive));
+    },
+    // pts: flat array [x0,y0,z0, x1,y1,z1, ...] taken in pairs
+    segments: function (pts, mat) {
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      return new THREE.LineSegments(g, mat);
+    },
+    // A text label as a sprite; keep text short (a chapter name), it is drawn once.
+    label: function (text, opt) {
+      opt = opt || {};
+      var px = opt.px || 44, pad = px * 0.5;
+      var c = document.createElement('canvas'), g = c.getContext('2d');
+      var font = (opt.weight || 600) + ' ' + px + 'px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      g.font = font;
+      var w = Math.ceil(g.measureText(text).width + pad * 2), h = Math.ceil(px * 1.6);
+      c.width = w; c.height = h;
+      g.font = font; g.textBaseline = 'middle';
+      if (opt.frame !== false) {
+        g.strokeStyle = opt.color || api.look.accent; g.globalAlpha = 0.55; g.lineWidth = 2;
+        g.strokeRect(1, 1, w - 2, h - 2); g.globalAlpha = 1;
+      }
+      g.fillStyle = opt.color || '#EAF6FF';
+      g.fillText(text, pad, h / 2 + 1);
+      var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+      var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: opt.opacity || 0.9, fog: opt.fog !== false }));
+      var hu = opt.height || 6;
+      s.scale.set(hu * w / h, hu, 1);
+      return s;
+    }
+  };
+
+  // --- where each slide stands: cover, end, or zone + slot ---
+  var zoneOf = {};
+  api.zones.forEach(function (z) { z.chapters.forEach(function (c) { zoneOf[c] = z.index; }); });
+  var at = deck.info.map(function (it) {
+    if (it.kind !== 'page') return { kind: it.kind, index: it.index };
+    var z = zoneOf[it.chapter];
+    if (z == null) return { kind: 'page', index: it.index, zone: -1, slot: 0, slots: 1 };
+    var a = { kind: 'page', index: it.index, zone: z, slot: api.zones[z].slots++, chapter: it.chapter };
+    return a;
+  });
+  at.forEach(function (a) { if (a.zone >= 0) a.slots = api.zones[a.zone].slots; });
+  api.at = at;
+
+  // --- a soft shade behind the words of the cover and the end ---
+  // They stand on the scene with no card. Over a bright sky, a lawn or a pale wall light letters wash out; a shade that
+  // follows the text block, darkest at its heart and gone at its edge, keeps them legible on any scene and is next to
+  // invisible on a dark one. verify `contrast` measures what is left.
+  // Words that stand on the scene with nothing under them: all of a cover's or an end's, and the own title (h1/h2, not on a
+  // carrier) of any other page, e.g. a page of callouts. 'all', 'title' or '' per slide.
+  var bareOf = function (i) {
+    var sl = deck.slides[i];
+    if (!at[i] || !sl) return '';
+    if (at[i].kind === 'cover' || at[i].kind === 'end') return 'all';
+    return sl.querySelector(':scope > h1, :scope > h2') ? 'title' : '';
+  };
+  var wordsOf = function (sl, kind) {
+    var root = kind === 'title' ? sl.querySelector(':scope > h1, :scope > h2') : sl, out = [], n;
+    if (!root) return out;
+    var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while ((n = tw.nextNode())) if (n.nodeValue.trim() && !n.parentElement.closest('[data-3deck], .foot, .glass, .card, [data-on], [data-at]')) out.push(n);
+    return out;
+  };
+  // the box of those words, in stage px (null when there are none)
+  var boxOf = function (sl, kind) {
+    var st = document.getElementById('stage'); if (!st) return null;
+    var sr = st.getBoundingClientRect(), k = sr.width / 1280 || 1;
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, r = document.createRange();
+    wordsOf(sl, kind).forEach(function (n) {
+      r.selectNodeContents(n);
+      [].slice.call(r.getClientRects()).forEach(function (q) {
+        if (q.width < 1) return;
+        x0 = Math.min(x0, q.left); y0 = Math.min(y0, q.top); x1 = Math.max(x1, q.right); y1 = Math.max(y1, q.bottom);
+      });
+    });
+    if (x1 < x0) return null;
+    x0 = (x0 - sr.left) / k; x1 = (x1 - sr.left) / k; y0 = (y0 - sr.top) / k; y1 = (y1 - sr.top) / k;
+    return [x0, y0, x1 - x0, y1 - y0];
+  };
+  // a cover or end gets the soft shade from the start; a bare title gets one only when shadeFit finds it needed
+  var shadeAll = function () {
+    deck.slides.forEach(function (sl, i) {
+      var kind = bareOf(i); if (!kind) return;
+      var b = boxOf(sl, kind); if (!b) return;
+      var d = sl.querySelector(':scope > .d3-shade');
+      if (!d) {
+        d = document.createElement('div'); d.className = 'd3-shade'; d.setAttribute('data-3deck', ''); d.setAttribute('aria-hidden', 'true');
+        sl.insertBefore(d, sl.firstChild); sl.style.isolation = 'isolate';
+      }
+      d._box = b; d._kind = kind; paint(d, 0);
+    });
+    shadeAt = -1;
+  };
+  // a = 0: the default soft shade. a > 0: a deeper, flatter one (a held out to 70% of the radius, every word inside it).
+  var paint = function (d, a) {
+    var b = d._box, x0 = b[0], y0 = b[1], w = b[2], h = b[3];
+    if (!a && d._kind === 'title') { d.style.cssText = 'display:none'; return; }
+    var px = a ? 0.5 * w + 90 : 0.3 * w + 90, py = a ? 0.6 * h + 90 : 0.6 * h + 70;
+    var g = a ? 'rgba(3,6,10,' + a.toFixed(2) + '),rgba(3,6,10,' + a.toFixed(2) + ') 70%,rgba(3,6,10,0)' : 'rgba(3,6,10,.55),rgba(3,6,10,.38) 55%,rgba(3,6,10,0)';
+    d.style.cssText = 'position:absolute;z-index:-1;pointer-events:none;left:' + (x0 - px) + 'px;top:' + (y0 - py) + 'px;width:' + (w + 2 * px) +
+      'px;height:' + (h + 2 * py) + 'px;background:radial-gradient(closest-side,' + g + ')';
+  };
+  // Once the camera has arrived on such a slide (and any entrance has finished), shadeFit reads the picture behind
+  // each line of its bare words and deepens the shade until the dimmest line reaches SHADE_CR against it. The usual case is a bright
+  // day sky behind a small accent-coloured kicker: the soft default cannot carry it, and the author never sees why.
+  var SHADE_CR = 3.6, SHADE_MAX = 0.86, SHADE_SOFT = 0.3, shadeAt = -1;
+  var lum = function (r, g, b) {
+    var f = function (c) { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  var shadeFit = function (k) {
+    var sl = deck.slides[k], d = sl && sl.querySelector(':scope > .d3-shade');
+    if (!d || job || deck.index() !== k || !renderer) return;
+    var b = boxOf(sl, d._kind); if (!b) return;
+    d._box = b;     // measured again: an entrance (a leaning crawl) moved the words while shadeAll first measured them
+    if (api.beforeRender) for (var j = 0; j < api.beforeRender.length; j++) api.beforeRender[j](renderer, scene, cam);
+    renderer.render(scene, cam); opaque();   // read in the same task as the render: no preserveDrawingBuffer needed
+    var gl = renderer.getContext(), cr = canvas.getBoundingClientRect(), BW = gl.drawingBufferWidth, BH = gl.drawingBufferHeight;
+    var sx = BW / (cr.width || 1), sy = BH / (cr.height || 1), need = 0, r = document.createRange(), ws = wordsOf(sl, d._kind);
+    for (var wi = 0; wi < ws.length; wi++) {
+      var n = ws[wi], e = n.parentElement;
+      var m = (getComputedStyle(e).color.match(/[\d.]+/g) || []).map(Number);
+      if (m.length < 3 || (m.length > 3 && m[3] < 0.05)) continue;
+      var T = (lum(m[0], m[1], m[2]) + 0.05) / SHADE_CR - 0.05;
+      r.selectNodeContents(n);
+      var qs = r.getClientRects();
+      for (var i = 0; i < qs.length; i++) {
+        var q = qs[i];
+        if (q.width < 4 || q.height < 4) continue;
+        var x = Math.max(0, Math.floor((q.left - cr.left) * sx)), y = Math.max(0, Math.floor(BH - (q.bottom - cr.top) * sy));
+        var w = Math.min(BW - x, Math.ceil(q.width * sx)), h = Math.min(BH - y, Math.ceil(q.height * sy));
+        if (w < 1 || h < 1) continue;
+        var px = new Uint8Array(w * h * 4), s = 0, c = 0;
+        gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        for (var p = 0; p < px.length; p += 16) { s += lum(px[p], px[p + 1], px[p + 2]); c++; }
+        var Lb = c ? s / c : 0;
+        if (Lb > T) need = Math.max(need, T <= 0 ? 1 : 1 - T / Lb);
+      }
+    }
+    // a cover's soft default already carries a small need; a bare title has nothing under it, so any need gets a shade
+    var bare = d._kind === 'title';
+    paint(d, need > (bare ? 0.01 : SHADE_SOFT) ? Math.min(SHADE_MAX, Math.max(bare ? 0.2 : 0.55, need + 0.06)) : 0);
+    sl._shade = +need.toFixed(2);
+  };
+  var shadeArrive = function (k) {
+    var sl = deck.slides[k];
+    if (!bareOf(k)) return;
+    var an = sl.getAnimations ? sl.getAnimations({ subtree: true }).filter(function (a) {
+      var t = a.effect && a.effect.getComputedTiming(); return t && isFinite(t.endTime);
+    }) : [];
+    Promise.all(an.map(function (a) { return a.finished.catch(function () {}); })).then(function () {
+      requestAnimationFrame(function () { shadeFit(k); });
+    });
+  };
+  shadeAll();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(shadeAll);
+  window.addEventListener('load', shadeAll);
+
+  var prog = 1;   // travel progress 0..1, for anchors (anchor.js)
+  var anchorView = window.D3ANCHOR ? window.D3ANCHOR(api) : null;   // adds api.surface / api.onFrame, marks at[k].surface
+
+  // --- ambient motion owned by the engine: bounded helpers a scene calls once; the stage ticks them ---
+  // They freeze when motion is off (M key, reduced motion). The loop does not tick while the page is hidden.
+  // A request past a clamp is capped and logged once with console.info (never a warning or error).
+  var mot = (function () {
+    var items = [], said = {}, mt = 0, was = null, n = 0;
+    var cap = function (v, max, what, min) {
+      var r = min ? Math.max(v, max) : Math.min(v, max);
+      if (r !== v && !said[what]) { said[what] = 1; console.info('[3deck] motion: ' + what + ' ' + v + ' capped to ' + r); }
+      return r;
+    };
+    var num = function (v, d) { return typeof v === 'number' && isFinite(v) ? v : d; };
+    var add = function (f, rest) { var it = { f: f, rest: rest }; items.push(it); return { stop: function () { var k = items.indexOf(it); if (k >= 0) items.splice(k, 1); } }; };
+    var tag = function (obj, kind) { if (obj) { obj.userData = obj.userData || {}; obj.userData.d3motion = kind; } return obj; };   // verify.mjs: engine-owned motion is not audited
+    var axes = function (a) { return (a || 'z').toLowerCase().replace(/[^xyz]/g, '').split(''); };
+    var dim = function (obj, opt) {
+      if (opt && opt.size > 0) return opt.size;
+      var b = new THREE.Box3().setFromObject(obj), v = b.getSize(new THREE.Vector3());
+      return Math.max(v.x, v.y, v.z) || 1;
+    };
+    return {
+      holdSpin: false,   // verify.mjs: freeze api.motion.spin while it measures ambient motion (purposeful rotation is not shaking)
+      api: {
+        sway: function (obj, o) {
+          o = o || {}; tag(obj, 'sway'); var ax = axes(o.axis), amp = cap(num(o.amp, 0.02), 0.03, 'sway amp (rad)'), sp = cap(num(o.speed, 0.35), 0.6, 'sway speed (rad/s)');
+          // the rest pose is read on the first frame, so the scene may place the object after calling this
+          var ph = num(o.phase, n++ * 1.7), base = null;
+          return add(function (dt, t) { base = base || ax.map(function (a) { return obj.rotation[a]; }); ax.forEach(function (a, k) { obj.rotation[a] = base[k] + amp * Math.sin(t * sp + ph + k * 1.3); }); },
+            function () { if (base) ax.forEach(function (a, k) { obj.rotation[a] = base[k]; }); });
+        },
+        bob: function (obj, o) {
+          o = o || {}; tag(obj, 'bob'); var size = dim(obj, o), lim = 0.02 * size, amp = cap(num(o.amp, 0.01 * size), lim, 'bob amp (m)'), sp = cap(num(o.speed, 0.35), 0.6, 'bob speed (rad/s)');
+          var ph = num(o.phase, n++ * 1.7), y0 = null;
+          return add(function (dt, t) { if (y0 === null) y0 = obj.position.y; obj.position.y = y0 + amp * Math.sin(t * sp + ph); },
+            function () { if (y0 !== null) obj.position.y = y0; });
+        },
+        spin: function (obj, o) {
+          o = o || {}; tag(obj, 'spin'); var ax = axes(o.axis || 'y')[0], sp = cap(num(o.speed, 0.5), 1.2, 'spin speed (rad/s)');
+          return add(function (dt) { if (!mot.holdSpin) obj.rotation[ax] += sp * dt; });
+        },
+        pulse: function (mat, o) {
+          o = o || {}; var amp = cap(num(o.amp, 0.1), 0.15, 'pulse amp'), per = cap(num(o.period, 4), 3, 'pulse period (s)', true);
+          var ph = num(o.phase, n++ * 1.7), base = null;
+          return add(function (dt, t) { if (base === null) base = mat.opacity; mat.opacity = Math.min(1, base * (1 + amp * Math.sin(t * 2 * Math.PI / per + ph))); },
+            function () { if (base !== null) mat.opacity = base; });
+        },
+        // idle breathing: a scale change of at most 1 %
+        breathe: function (obj, o) {
+          o = o || {}; tag(obj, 'breathe'); var amp = cap(num(o.amp, 0.008), 0.01, 'breathe amp'), sp = cap(num(o.speed, 0.5), 0.6, 'breathe speed (rad/s)');
+          var ph = num(o.phase, n++ * 1.7), b = null;
+          return add(function (dt, t) { b = b || obj.scale.clone(); var s = Math.sin(t * sp + ph) * amp; obj.scale.set(b.x * (1 + s * 0.4), b.y * (1 + s), b.z * (1 + s * 0.4)); },
+            function () { if (b) obj.scale.copy(b); });
+        },
+        // travel along a polyline [[x,y,z], ...] in the parent's space (a light pulse running down a trunk, a car on a road).
+        // One pass takes at least 6 s; opt.speed is in units/s, opt.loop is 'pingpong' (default) or 'loop'.
+        along: function (obj, pts, speed, o) {
+          o = o || {}; tag(obj, 'along');
+          var P = (pts || []).map(function (q) { return new THREE.Vector3(q[0], q[1], q[2]); }), L = [0], i;
+          for (i = 1; i < P.length; i++) L.push(L[i - 1] + P[i].distanceTo(P[i - 1]));
+          var len = L[L.length - 1];
+          if (!(len > 0)) return add(function () {});
+          var sp = cap(num(speed, len / 8), len / 6, 'along speed (units/s)'), loop = o.loop === 'loop', d = num(o.phase, 0) * len, dir = 1;
+          return add(function (dt) {
+            d += dir * sp * dt;
+            if (loop) d = ((d % len) + len) % len;
+            else if (d > len) { d = 2 * len - d; dir = -1; } else if (d < 0) { d = -d; dir = 1; }
+            var k = 1; while (k < P.length - 1 && L[k] < d) k++;
+            var u = (d - L[k - 1]) / ((L[k] - L[k - 1]) || 1);
+            obj.position.copy(P[k - 1]).lerp(P[k], Math.max(0, Math.min(1, u)));
+          });
+        },
+        // fn(dt, motionTime) runs every frame while motion is on; rest() runs once when motion goes off
+        each: function (fn, rest) { return add(fn, rest); }
+      },
+      tick: function (dt, on) {
+        if (!on) { if (was !== false) { was = false; items.forEach(function (i) { if (i.rest) i.rest(); }); } return; }
+        was = true; mt += dt;
+        if (mot.holdAll) return;   // advance(): only unmanaged scene motion moves
+        items.slice().forEach(function (i) { i.f(dt, mt); });
+      }
+    };
+  })();
+  api.motion = mot.api;
+  api.kit = window.D3KIT ? window.D3KIT(THREE, api) : null;
+
+  var S;
+  try { S = window.D3SCENE(THREE, api) || {}; } catch (e) { console.error('[3deck] scene failed', e); canvas.remove(); return fail('scene error'); }
+  // every texture the scene made gets anisotropic filtering and mipmaps: a stripe, a road marking or a window grid seen at a
+  // slant otherwise shimmers along its edges as soon as anything moves
+  (function () {
+    var an = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1);
+    var KEYS = ['map', 'emissiveMap', 'alphaMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'normalMap', 'aoMap', 'lightMap', 'specularMap'];
+    scene.traverse(function (o) {
+      var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      ms.forEach(function (m) { KEYS.forEach(function (k) {
+        var t = m[k]; if (!t || !t.isTexture || t.isDataTexture && t.magFilter === THREE.NearestFilter) return;
+        if (t.minFilter === THREE.NearestFilter || t.magFilter === THREE.NearestFilter) return;    // a deliberate pixel look (toon ramps)
+        if (t.anisotropy < an) { t.anisotropy = an; t.needsUpdate = true; }
+        if (t.generateMipmaps === false && t.minFilter === THREE.LinearFilter && !t.isDataTexture) { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; }
+      }); });
+    });
+  })();
+  if (typeof S.view !== 'function') { canvas.remove(); return fail('scene has no view()'); }
+  if (anchorView) { var sceneView = S.view; S.view = function (a) { return anchorView(a, sceneView); }; }
+
+  // --- camera maths ---
+  var cl = function (x) { return x < 0 ? 0 : x > 1 ? 1 : x; };
+  var lerp = function (a, b, t) { return a + (b - a) * t; };
+  var ease = function (x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  var norm = function (s) {
+    return { x: s.x || 0, y: s.y || 0, z: s.z || 0, d: s.d || 100, yaw: s.yaw || 0, pitch: s.pitch || 0, fx: s.fx == null ? (look.frame || 0.5) : s.fx,
+      subject: s.subject || null };
+  };
+  // Distance moves on a log scale, so a far-to-near move does not rush the last metres.
+  var mix = function (a, b, t) {
+    var yb = b.yaw;
+    while (yb - a.yaw > 180) yb -= 360;
+    while (yb - a.yaw < -180) yb += 360;
+    return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), d: Math.exp(lerp(Math.log(a.d), Math.log(b.d), t)),
+      yaw: lerp(a.yaw, yb, t), pitch: lerp(a.pitch, b.pitch, t), fx: lerp(a.fx, b.fx, t) };
+  };
+  var gap = function (a, b) { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); };
+  // Default travel: a plain move for short hops; for long hops pull back so both ends stay in frame
+  // (the look-at point moves at the same rate as the distance, never ahead of it).
+  var travel = function (a, b, t) {
+    var e = ease(t), g = gap(a, b), near = Math.min(a.d, b.d);
+    if (g < near * 0.6) return mix(a, b, e);
+    var s = mix(a, b, e);
+    var lift = Math.log(Math.max(a.d, b.d, g * 1.15)) - Math.log(Math.max(a.d, b.d));
+    s.d *= Math.exp(Math.max(0, lift) * Math.sin(Math.PI * e));
+    return s;
+  };
+  var durFor = function (a, b) {
+    var g = gap(a, b), base = Math.min(a.d, b.d);
+    var ang = Math.abs(a.yaw - b.yaw) % 360;
+    var k = Math.log2(1 + g / base) + Math.min(ang, 360 - ang) / 120 + Math.abs(Math.log(a.d / b.d)) * 0.35;
+    return Math.round(Math.min(2800, Math.max(700, 650 + 520 * k)));
+  };
+
+  // --- comfort: how hard a move is on the eye, measured on the path itself (also a scene's own travel()) ---
+  // Peak angular speed of the view direction and peak screen flow of the target (screen widths) per unit of eased time;
+  // dividing by the duration gives per-second numbers. See references/scene-contract.md ("Travel limits").
+  // look.camera picks the pace: 'gentle' (default; for people prone to motion sickness, and so the camera never pulls the
+  // eye away from the words) or 'lively'. A move that can't fly within the pace's limits dissolves instead.
+  var PACE = { gentle: { ang: 50, tr: 2.5, maxDur: 3600 }, lively: { ang: 60, tr: 3, maxDur: 3200 } }, pace = PACE[look.camera] || PACE.gentle;
+  if (look.camera && !PACE[look.camera]) console.warn('[3deck] look.camera must be "gentle" or "lively", not ' + JSON.stringify(look.camera));
+  var CMF = { ang: pace.ang, tr: pace.tr, fx: 0.6, maxDur: pace.maxDur, dissolveMs: 600 };   // deg/s, target distances/s, screen widths/s, ms, ms
+  var camOf = function (s) {
+    var yr = s.yaw * Math.PI / 180, pr = s.pitch * Math.PI / 180;
+    return [s.x + s.d * Math.cos(pr) * Math.sin(yr), s.y + s.d * Math.sin(pr), s.z + s.d * Math.cos(pr) * Math.cos(yr)];
+  };
+  var profile = function (a, b, path) {
+    var N = 60, prev = null, o = { ang: 0, tr: 0, fx: 0, pitch: 0 };
+    for (var i = 0; i <= N; i++) {
+      var s = norm(path(a, b, i / N)), p = camOf(s), dx = s.x - p[0], dy = s.y - p[1], dz = s.z - p[2], dl = Math.hypot(dx, dy, dz) || 1;
+      var dir = [dx / dl, dy / dl, dz / dl];
+      o.pitch = Math.max(o.pitch, Math.abs(s.pitch));
+      if (prev) {
+        var dot = Math.max(-1, Math.min(1, dir[0] * prev.dir[0] + dir[1] * prev.dir[1] + dir[2] * prev.dir[2]));
+        o.ang = Math.max(o.ang, Math.acos(dot) * 180 / Math.PI * N);
+        var df = Math.abs(s.fx - prev.s.fx);
+        o.tr = Math.max(o.tr, Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1], p[2] - prev.p[2]) / Math.max(1, Math.min(s.d, prev.s.d)) * N);
+        o.fx = Math.max(o.fx, df * N);
+      }
+      prev = { s: s, dir: dir, p: p };
+    }
+    return o;
+  };
+  // A scene's travel must start on one view and end exactly on the next. If it does not (a clamp inside it, say), the
+  // camera would snap at the end of the move; so near both ends the gap is blended away, and the scene is told once.
+  var endWarned = {};
+  var pathOf = function () {
+    if (!S.travel) return travel;
+    return function (x, y, t) {
+      var p = S.travel(x, y, t, travel) || travel(x, y, t);
+      var end = t < 0.5 ? x : y, u = t < 0.5 ? 1 - t / 0.15 : (t - 0.85) / 0.15;
+      u = u < 0 ? 0 : u > 1 ? 1 : u; u = u * u * (3 - 2 * u);
+      if (!u) return p;
+      var gap = Math.abs(p.d - end.d) / Math.max(end.d, 0.01) + Math.hypot(p.x - end.x, p.y - end.y, p.z - end.z) / Math.max(end.d, 0.01);
+      if ((t === 0 || t === 1) && gap > 0.02) {
+        var key = [end.x, end.y, end.z, end.d].map(function (v) { return v.toFixed(2); }).join();
+        if (!endWarned[key]) { endWarned[key] = 1; console.warn('[3deck] travel(a, b, ' + t + ') is not on the view it should ' + (t ? 'end' : 'start') + ' on (d ' + p.d.toFixed(2) + ' vs ' + end.d.toFixed(2) + '); the engine blends the gap away near the ends, but fix travel() (a clamp on d or a lift that does not return to 0)'); }
+      }
+      var dy = end.yaw - p.yaw; while (dy > 180) dy -= 360; while (dy < -180) dy += 360;
+      var r = Object.assign({}, p);
+      ['x', 'y', 'z', 'd', 'pitch', 'fx'].forEach(function (k) { if (p[k] != null && end[k] != null) r[k] = p[k] + (end[k] - p[k]) * u; });
+      r.yaw = p.yaw + dy * u;
+      return r;
+    };
+  };
+  // the duration of a move: the old distance-based one, stretched until both comfort limits hold; null = too far to fly (dissolve)
+  var moveDur = function (a, b, path) {
+    var base = durFor(a, b), pr = profile(a, b, path || pathOf());
+    var need = Math.max(pr.ang / CMF.ang, pr.tr / CMF.tr, pr.fx / CMF.fx) * 1000;
+    var dur = Math.round(Math.max(base, need));
+    return { dur: dur > CMF.maxDur ? null : dur, base: base, need: Math.round(need), prof: pr };
+  };
+
+  var PV = new THREE.Vector3();
+  var cur = norm(S.view(at[deck.index()] || at[0]));
+  var apply = function (s) {
+    var yr = s.yaw * Math.PI / 180, pr = s.pitch * Math.PI / 180;
+    cam.position.set(s.x + s.d * Math.cos(pr) * Math.sin(yr), s.y + s.d * Math.sin(pr), s.z + s.d * Math.cos(pr) * Math.cos(yr));
+    PV.set(s.x, s.y, s.z);
+    cam.lookAt(PV);
+    // shift the picture so the target lands at fx across the screen
+    cam.setViewOffset(W, H, (0.5 - s.fx) * W, 0, W, H);
+    cur = s;
+  };
+
+  // --- the loop: render while something moves, idle otherwise ---
+  var job = null, frozen = null, dirty = true, clock = 0, last = 0, raf = 0, driftOn = true;
+  var drift = function (s) {
+    // only the lively camera drifts at rest. A drift of a fraction of a degree moves every edge about a pixel a second, and
+    // fine edges (wires, window grids, stripes) visibly crawl; the gentle camera stands still once it has arrived
+    if (!motion || !driftOn || job || frozen || pace !== PACE.lively) return Object.assign({}, s);
+    var o = Object.assign({}, s);
+    o.yaw += Math.sin(clock * 0.11) * 0.6;
+    o.pitch += Math.sin(clock * 0.07 + 1) * 0.25;
+    return o;
+  };
+  var frames = [];
+  var tick = function (now) {
+    raf = requestAnimationFrame(tick);
+    if (document.hidden) { last = 0; return; }
+    var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    last = now; clock += dt;
+    frames.push(now);
+    if (frames.length > 240) frames.shift();
+    var moving = false;
+    if (frozen) apply(frozen);
+    else if (job) {
+      var t = prog = cl((now - job.t0) / job.dur);
+      apply(norm(job.path(job.a, job.b, t)));
+      if (job.dis) canvas.style.opacity = t < DIS ? 1 - t / DIS : (t - DIS) / (1 - DIS);   // fade out, jump, fade in
+      if (t >= 1) { var done = job.b; job = null; apply(done); canvas.style.opacity = ''; }
+      moving = true;
+    }
+    mot.tick(dt, motion);
+    var anim = S.tick ? S.tick(dt, clock, cur, !!job) : false;
+    if (!frozen && !job && motion) {
+      var s = drift(cur.base || cur);
+      s.base = cur.base || cur;
+      apply(s); moving = true;
+    }
+    if (api.onFrame) for (var f = 0; f < api.onFrame.length; f++) if (api.onFrame[f](dt, cur, !!job, prog)) anim = true;
+    if (moving || anim || dirty) {
+      if (api.beforeRender) for (var r = 0; r < api.beforeRender.length; r++) api.beforeRender[r](renderer, scene, cam);
+      renderer.render(scene, cam); opaque(); dirty = false;
+    }
+    if (job) shadeAt = -1;
+    else if (shadeAt !== deck.index()) { shadeAt = deck.index(); shadeArrive(shadeAt); }
+  };
+  // The context has alpha only so the occlusion pass (anchor.js) can leave holes; the picture itself is opaque everywhere.
+  var CC = new THREE.Color();
+  var opaque = function () {
+    var gl = renderer.getContext();
+    gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.colorMask(true, true, true, true);
+    renderer.getClearColor(CC); gl.clearColor(CC.r, CC.g, CC.b, renderer.getClearAlpha());
+  };
+
+  // A move that would need more than CMF.maxDur at the comfort limits does not fly: the picture fades to the background
+  // (250 ms), jumps, and fades in (350 ms) with a small push-in.
+  var DIS = 250 / CMF.dissolveMs;
+  var goTo = function (k, dur, dis) {
+    var b = norm(S.view(at[k]));
+    var a = cur.base || cur;
+    canvas.style.opacity = '';
+    if (!motion || !dur) { job = null; prog = 1; apply(b); dirty = true; return 0; }
+    var path = dis ? function (x, y, t) {
+      if (t < DIS) return x;
+      var r = Object.assign({}, y), u = (t - DIS) / (1 - DIS);
+      r.d = y.d * (1 + 0.04 * (1 - u) * (1 - u));
+      return r;
+    } : pathOf();
+    job = { a: a, b: b, t0: performance.now(), dur: dur, path: path, dis: !!dis }; prog = 0;
+    return dur;
+  };
+
+  document.addEventListener('deck:before', function (e) {
+    var d = e.detail;
+    if (frozen) return;
+    var b = norm(S.view(at[d.to]));
+    var mv = d.from === d.to ? { dur: 0 } : moveDur(cur.base || cur, b), dis = mv.dur == null, dur = dis ? CMF.dissolveMs : mv.dur;
+    goTo(d.to, dur, dis);
+    // the slide's text waits until the camera has mostly arrived, so the eye is not pulled two ways
+    if (dur) d.hold = Math.max(d.hold || 0, Math.round(dur * (dis ? 0.6 : 0.75)));
+    hud(d.to);
+  });
+
+  // --- HUD: which zone we are in ---
+  var rail = document.createElement('div');
+  rail.id = 'd3-rail';
+  rail.setAttribute('data-3deck', '');
+  rail.setAttribute('aria-hidden', 'true');
+  rail.innerHTML = api.zones.slice().reverse().map(function (z) {
+    return '<i data-z="' + z.index + '"><b></b><span></span></i>';
+  }).join('');
+  [].slice.call(rail.querySelectorAll('span')).forEach(function (sp, k) { sp.textContent = api.zones[api.zones.length - 1 - k].label; });
+  if (api.zones.length && cfg.rail !== false) document.body.appendChild(rail);
+  var hud = function (k) {
+    var a = at[k];
+    rail.classList.toggle('off', !a || a.kind !== 'page' || a.zone < 0);
+    [].slice.call(rail.children).forEach(function (el) { el.classList.toggle('on', a && +el.getAttribute('data-z') === a.zone); });
+  };
+
+  // --- M: motion on/off ---
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'm' || e.key === 'M') {
+      motion = !motion;
+      if (!motion && job) { var b = job.b; job = null; apply(b); }
+      root.classList.toggle('d3-still', !motion);
+      dirty = true;
+      deck.toast(motion ? deck.t.on : deck.t.off);
+    }
+  });
+
+  window.addEventListener('resize', size);
+  size();
+  apply(cur);
+  root.classList.add('has3d');
+  raf = requestAnimationFrame(tick);
+
+  // --- hooks for verify.mjs and for screenshots ---
+  window.__3deck = {
+    ok: true,
+    v: 4,   // engine hook level; verify.mjs refuses a build whose engine is older than it expects (bump with every new hook it uses)
+    at: at,
+    zones: api.zones,
+    state: function () { return { ok: true, moving: !!job, frozen: !!frozen, index: deck.index(), cam: cur.base || cur }; },
+    view: function (k) { return norm(S.view(at[k])); },
+    // freeze the camera part-way between two slides' views (t: 0..1), for filmstrips
+    seek: function (from, to, t) {
+      var a = norm(S.view(at[from])), b = norm(S.view(at[to]));
+      var path = S.travel ? function (x, y, u) { return S.travel(x, y, u, travel) || travel(x, y, u); } : travel;
+      job = null; prog = t; frozen = norm(path(a, b, t)); dirty = true; shadeAt = -1;
+      return durFor(a, b);
+    },
+    // verify.mjs depth: faces that fight for the same depth (z-fighting) flicker as the camera moves. Render the current view
+    // twice with different near planes (x/y projection unchanged, only the depth mapping moves) and compare: a pixel that
+    // changes was decided by depth rounding. Returns the changed share, the biggest patch, its centre on screen and the
+    // objects under that centre (the two that overlap).
+    zfight: function (withGrid) {
+      var gl = renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, n0 = cam.near;
+      var read = function (nr) { cam.near = nr; cam.updateProjectionMatrix(); renderer.render(scene, cam); var px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+      var A = read(n0), B = read(n0 * 1.05);
+      cam.near = n0; cam.updateProjectionMatrix(); dirty = true;
+      var C = 8, gw = Math.ceil(W / C), gh = Math.ceil(H / C), g = new Uint16Array(gw * gh), changed = 0;
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+        var i = (y * W + x) * 4, d = Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]);
+        if (d > 24) { changed++; g[((H - 1 - y) / C | 0) * gw + (x / C | 0)]++; }
+      }
+      // patches: 4-connected 8x8 cells with at least 12 changed pixels. Where two faces simply cross (a post in water) the
+      // crossing line is 1 px wide and stays under that; a face on a face, or a shallow crossing that crawls, goes over it
+      var seen = new Uint8Array(g.length), patches = [];
+      for (var c0 = 0; c0 < g.length; c0++) {
+        if (g[c0] < 12 || seen[c0]) continue;
+        var st = [c0], n = 0, sx = 0, sy = 0; seen[c0] = 1;
+        while (st.length) { var j = st.pop(), cx = j % gw, cy = j / gw | 0; n += g[j]; sx += cx * g[j]; sy += cy * g[j];
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (dd) { var xx = cx + dd[0], yy = cy + dd[1]; if (xx < 0 || yy < 0 || xx >= gw || yy >= gh) return; var q = yy * gw + xx; if (g[q] >= 12 && !seen[q]) { seen[q] = 1; st.push(q); } }); }
+        patches.push({ px: n, x: (sx / n + 0.5) * C / W, y: (sy / n + 0.5) * C / H });
+      }
+      patches.sort(function (a, b) { return b.px - a.px; });
+      var rc = new THREE.Raycaster();
+      patches = patches.slice(0, 4).map(function (p) {
+        rc.setFromCamera(new THREE.Vector2(p.x * 2 - 1, 1 - p.y * 2), cam);
+        var hs = rc.intersectObjects(scene.children, true).filter(function (h) { return h.object.visible && h.object.isMesh; });
+        var near = hs.filter(function (h) { return h.distance - hs[0].distance < 0.05; }).slice(0, 3);
+        return { share: p.px / (W * H), x: +p.x.toFixed(3), y: +p.y.toFixed(3), hits: near.map(function (h) { var m = h.object.material; return { name: h.object.name || (h.object.parent && h.object.parent.name) || h.object.type, color: m && m.color ? '#' + m.color.getHexString() : '', at: [h.point.x, h.point.y, h.point.z].map(function (v) { return +v.toFixed(2); }) }; }) };
+      });
+      return { share: changed / (W * H), patches: patches, grid: withGrid ? { w: gw, h: gh, g: Array.from(g) } : undefined };
+    },
+    // idle camera drift on/off (the scene's tick keeps running); verify.mjs turns it off to measure ambient motion
+    // verify.mjs calm: watch every visible object's own transform for `ms` and report the ones that move on screen.
+    // Objects under api.motion / kit.walkPath (userData.d3motion) are skipped. Resolves to [{id, name, kind, px, share, cx, cy, deg, move, size}].
+    audit: function (ms, n) {
+      n = n || 11; ms = ms || 2400;
+      var items = [];
+      var walk = function (o, mg) {
+        if (!o.visible) return;
+        if (o.userData && o.userData.d3motion) mg = true;
+        if (!mg && o !== scene) items.push({ o: o, loc: [], wm: [] });
+        for (var i = 0; i < o.children.length; i++) walk(o.children[i], mg);
+      };
+      walk(scene, false);
+      return new Promise(function (resolve) {
+        var k = 0;
+        var take = function () {
+          scene.updateMatrixWorld();
+          items.forEach(function (it) {
+            var o = it.o;
+            it.loc.push([o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z]);
+            it.wm.push(o.matrixWorld.toArray());
+          });
+          if (++k < n) setTimeout(take, ms / (n - 1) * (0.7 + 0.6 * ((k * 7) % 5) / 4)); else resolve(finish());
+        };
+        var range = function (it, c) { var lo = 1e9, hi = -1e9; it.loc.forEach(function (l) { lo = Math.min(lo, l[c]); hi = Math.max(hi, l[c]); }); return hi - lo; };
+        var mono = function (it, c) { var up = 0, dn = 0; for (var i = 1; i < it.loc.length; i++) { var d = it.loc[i][c] - it.loc[i - 1][c]; if (d > 1e-6) up++; else if (d < -1e-6) dn++; } return up === 0 || dn === 0; };
+        var nameOf = function (o) {
+          if (o.name) return o.name;
+          var g = null; o.traverse(function (c) { if (!g && c.geometry) g = c.geometry.type.replace('BufferGeometry', '') || 'geometry'; });
+          var p = o.parent; while (p && !p.name && p.parent) p = p.parent;
+          return (g || o.type) + (p && p.name ? ' in ' + p.name : (o.parent && o.parent !== scene ? ' in a group' : ''));
+        };
+        var finish = function () {
+          cam.updateMatrixWorld();
+          var out = [], Mi = new THREE.Matrix4(), V = new THREE.Vector3(), Wv = new THREE.Vector3();
+          items.forEach(function (it) {
+            var rot = Math.max(range(it, 3), range(it, 4), range(it, 5)), pos = Math.max(range(it, 0), range(it, 1), range(it, 2)), sc = Math.max(range(it, 6), range(it, 7), range(it, 8));
+            if (rot < 5e-4 && pos < 2e-3 && sc < 5e-4) return;
+            var box = new THREE.Box3().setFromObject(it.o);
+            if (box.isEmpty()) return;
+            var size = box.getSize(new THREE.Vector3()).length() || 1;
+            Mi.fromArray(it.wm[it.wm.length - 1]).invert();
+            var cs = [], q;
+            for (q = 0; q < 8; q++) cs.push(new THREE.Vector3(q & 1 ? box.max.x : box.min.x, q & 2 ? box.max.y : box.min.y, q & 4 ? box.max.z : box.min.z));
+            var lo = cs.map(function () { return [1e9, 1e9]; }), hi = cs.map(function () { return [-1e9, -1e9]; });
+            var bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9, behind = false;
+            it.wm.forEach(function (wm, i) {
+              var T = new THREE.Matrix4().fromArray(wm).multiply(Mi);
+              cs.forEach(function (c, j) {
+                Wv.copy(c).applyMatrix4(T);
+                if (V.copy(Wv).applyMatrix4(cam.matrixWorldInverse).z >= 0) { behind = true; return; }
+                V.copy(Wv).project(cam);
+                var x = (V.x + 1) / 2 * W, y = (1 - V.y) / 2 * H;
+                lo[j][0] = Math.min(lo[j][0], x); hi[j][0] = Math.max(hi[j][0], x); lo[j][1] = Math.min(lo[j][1], y); hi[j][1] = Math.max(hi[j][1], y);
+                if (i === it.wm.length - 1) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
+              });
+            });
+            if (behind || bx1 < 0 || by1 < 0 || bx0 > W || by0 > H) return;
+            var px = 0;
+            lo.forEach(function (l, j) { px = Math.max(px, Math.hypot(hi[j][0] - l[0], hi[j][1] - l[1])); });
+            var vis = Math.max(0, Math.min(W, bx1) - Math.max(0, bx0)) * Math.max(0, Math.min(H, by1) - Math.max(0, by0));
+            var kind;
+            if (sc * size > Math.max(pos, rot * size / 2)) kind = 'breathe';
+            else if (pos >= rot * size / 2) kind = (range(it, 1) > 3 * Math.max(range(it, 0), range(it, 2)) ? 'bob' : 'travel');
+            else kind = (rot > 0.3 && mono(it, 3) && mono(it, 4) && mono(it, 5)) ? 'turn' : 'sway';   // 'turn': one direction over the window, which may be half a swing
+            var ctr = box.getCenter(new THREE.Vector3()), r1 = function (v) { return Math.round(v * 10) / 10; };
+            out.push({ id: it.o.uuid, name: nameOf(it.o), at: [r1(ctr.x), r1(ctr.y), r1(ctr.z)], kind: kind, px: Math.round(px * 10) / 10, share: vis / (W * H), cx: (bx0 + bx1) / 2 / W, cy: (by0 + by1) / 2 / H,
+              deg: Math.round(rot * 180 / Math.PI * 10) / 10, move: Math.round(pos * 100) / 100, size: Math.round(size * 10) / 10 });
+          });
+          out.sort(function (a, b) { return b.px - a.px; });
+          return out;
+        };
+        take();
+      });
+    },
+    // verify.mjs comfort: what the engine would do for the move from slide `from` to slide `to`
+    comfort: function (from, to) {
+      var a = norm(S.view(at[from])), b = norm(S.view(at[to])), m = moveDur(a, b);
+      var p = m.prof, d = m.dur == null ? CMF.dissolveMs : m.dur;
+      return { dissolve: m.dur == null, dur: d, base: m.base, need: m.need, ang: Math.round(p.ang / (d / 1000) * 10) / 10, tr: Math.round(p.tr / (d / 1000) * 100) / 100,
+        fx: Math.round(p.fx / (d / 1000) * 100) / 100, pitch: Math.round(p.pitch), limits: { ang: CMF.ang, tr: CMF.tr, fx: CMF.fx, maxDur: CMF.maxDur },
+        rawAng: Math.round(p.ang), rawTr: Math.round(p.tr * 100) / 100 };
+    },
+    // verify.mjs calm part C: move the scene clock on by `sec` at once, in 0.25 s steps (scene ticks integrate dt), with all
+    // api.motion frozen and every object's own transform put back after each step (calm part A audits transforms), so only
+    // shader / uniform motion advances. The camera does not move. Returns the clock.
+    advance: function (sec) {
+      var n = Math.max(1, Math.ceil(sec / 0.25)), dt = sec / n, keep = [];
+      scene.traverse(function (o) { if (o.matrixAutoUpdate) keep.push([o, o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z]); });
+      mot.holdAll = true;
+      try {
+        for (var i = 0; i < n; i++) {
+          clock += dt; if (S.tick) S.tick(dt, clock, cur, false);
+          for (var k = 0; k < keep.length; k++) { var q = keep[k], o = q[0]; o.position.set(q[1], q[2], q[3]); o.rotation.set(q[4], q[5], q[6]); o.scale.set(q[7], q[8], q[9]); }
+        }
+      }
+      finally { mot.holdAll = false; }
+      dirty = true;
+      return clock;
+    },
+    // freeze (true) or release (false) every api.motion.spin; sway, bob, pulse, shader motion keep running
+    freezeSpin: function (on) { mot.holdSpin = !!on; dirty = true; return mot.holdSpin; },
+    drift: function (on) { driftOn = !!on; dirty = true; return driftOn; },
+    // the active view's subject as a screen rect in CSS px {x,y,w,h}, or null (no subject, or behind the camera)
+    subject: function () {
+      var sb = (cur.base || cur).subject || cur.subject || norm(S.view(at[deck.index()])).subject;
+      if (!sb) return null;
+      cam.updateMatrixWorld();
+      var c = new THREE.Vector3(sb.x || 0, sb.y || 0, sb.z || 0), r = sb.r || 0;
+      var side = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).multiplyScalar(r).add(c);
+      var v = c.clone().applyMatrix4(cam.matrixWorldInverse);
+      if (v.z >= 0) return null;
+      var a = c.clone().project(cam), b = side.project(cam);
+      var cx = (a.x + 1) / 2 * W, cy = (1 - a.y) / 2 * H, rad = Math.hypot((b.x - a.x) / 2 * W, (b.y - a.y) / 2 * H);
+      return { x: cx - rad, y: cy - rad, w: rad * 2, h: rad * 2 };
+    },
+    release: function () { frozen = null; prog = 1; apply(norm(S.view(at[deck.index()]))); dirty = true; shadeAt = -1; },
+    fps: function (ms) {
+      frames = [];
+      return new Promise(function (r) {
+        setTimeout(function () {
+          var f = frames.slice(), n = f.length - 1;
+          r(n > 0 ? Math.round(n / ((f[n] - f[0]) / 1000) * 10) / 10 : 0);
+        }, ms || 2000);
+      });
+    }
+  };
+})();

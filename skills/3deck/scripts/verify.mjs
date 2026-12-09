@@ -1,0 +1,695 @@
+#!/usr/bin/env node
+// 3deck verify: open a built deck in Chrome and check it before anyone sees it.
+//
+// usage: node verify.mjs <built.html> --source <flat deck.html> [--out <dir>] [--headed] [--shots-only] [--all]
+//                        [--dpr N] [--skip calm,depth,clear,contrast,path,comfort,place,read,carrier]
+//
+// Checks (each prints PASS/FAIL; exit code 1 if any fails):
+//   text      every slide's words equal the flat deck's (after the config's renumber pairs)
+//   walk      every slide and every build step is reachable with → alone, no console errors
+//   settle    after the walk nothing is left half-way (one .active slide, no .leaving, camera at rest)
+//   rapid     25 presses 40 ms apart, then the same as settle
+//   fallback  with WebGL switched off the deck still renders and navigates
+//   fps       frames per second while the camera travels (headless numbers are indicative only; use --headed)
+//   calm      ambient motion is small: with the camera drift off, two 3D-only frames 1.5 s apart barely differ
+//   depth     no two faces fight for the same depth (z-fighting, which flickers as the camera moves), on every slide
+//   clear     the scene's subject (view().subject) is not hidden behind text cards (SKIP when a scene gives none)
+//   contrast  the cover and the end: each line of their words stands clear of the scene behind it (ratio 3:1 or more)
+//   path      camera moves between zones stay continuous: no flat/dark frame, no jump in average colour
+//   comfort   every page turn's camera move stays under the comfort limits (turn rate, travel, subject swing); long moves dissolve
+//   place     with "text": "world", every content page anchors its words (data-on / data-at), leans back (data-lean) or says data-float
+//   read      anchored text is at least 14 px at 1280x720
+//   carrier   a page on a carrier (data-on) is shot in its surroundings (its words cover at most ~half the frame) and
+//             nothing in the scene stands in front of its words
+// Output in --out (default ./3deck-verify): report.json, sheet.png (cover, each zone's first page, end,
+// and a 5-frame filmstrip of the longest move), plus each screenshot.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+const built = argv[0] && !argv[0].startsWith('--') ? path.resolve(argv[0]) : null;
+if (!built) { console.error('usage: node verify.mjs <built.html> --source <deck.html> [--out dir] [--headed] [--shots-only]'); process.exit(2); }
+const source = opt('--source') ? path.resolve(opt('--source')) : null;
+const out = path.resolve(opt('--out', '3deck-verify'));
+const headed = argv.includes('--headed');
+const shotsOnly = argv.includes('--shots-only');
+const dpr = Math.max(1, +opt('--dpr', 1) || 1);    // device pixel ratio; 2 shows what a Retina GPU draws
+const skip = new Set(String(opt('--skip', '')).split(',').map(x => x.trim()).filter(Boolean));
+const only = opt('--only') ? String(opt('--only')).split(',').map(x => x.trim()) : null;   // just these visual checks, for iterating
+const VISUAL = ['calm', 'depth', 'clear', 'contrast', 'path', 'comfort', 'place', 'read', 'carrier'];
+const byOnly = new Set(); if (only) for (const n of VISUAL) if (!only.includes(n)) { skip.add(n); byOnly.add(n); }
+const allShots = argv.includes('--all');   // screenshot every slide, not just the first page of each zone
+fs.mkdirSync(out, { recursive: true });
+
+// ---------- Chrome over CDP, no dependencies ----------
+const chromePath = () => {
+  const c = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].filter(Boolean);
+  const hit = c.find(p => fs.existsSync(p));
+  if (!hit) { console.error('verify: Chrome not found; set CHROME=/path/to/chrome'); process.exit(2); }
+  return hit;
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), '3deck-'));
+const chrome = spawn(chromePath(), [
+  ...(headed ? [] : ['--headless=new']), '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+  '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio',
+  '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--window-size=1280,720', 'about:blank'
+], { stdio: 'ignore' });
+let port = 0;
+for (let k = 0; k < 100 && !port; k++) {
+  await sleep(100);
+  try { port = +fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {}
+}
+// Chrome is never left running: not when verify is stopped (Ctrl-C, a tool's timeout) and not when it stalls
+const cleanup = () => { try { chrome.kill('SIGKILL'); } catch {} try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} };
+process.on('exit', cleanup);
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { console.error(`verify: stopped (${sig})`); cleanup(); process.exit(130); });
+if (!port) { console.error('verify: Chrome did not start' + (headed ? ' (--headed needs a display; run it on the presenting machine)' : '')); cleanup(); process.exit(2); }
+const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page');
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise(r => ws.addEventListener('open', r, { once: true }));
+let seq = 0; const pend = {}; const errors = []; const notes = new Set();
+// every request the built file makes besides itself: it must be one self-contained file
+const external = new Set(); let watch = false; const builtUrl = pathToFileURL(built).href;
+ws.addEventListener('message', e => {
+  const m = JSON.parse(e.data);
+  if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
+  if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  if (m.method === 'Network.requestWillBeSent' && watch) {
+    const u = m.params.request.url;
+    if (!/^(data:|blob:|about:)/.test(u) && u.split('#')[0] !== builtUrl) external.add(u);
+  }
+  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map(a => a.value ?? a.description).join(' '));
+  // the engine's own advice (text too small, a travel that misses its end, a missing surface): listed at the end, not a failure
+  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'warning') { const t = m.params.args.map(a => a.value ?? a.description).join(' '); if (/^\[3deck\]/.test(t)) notes.add(t); }
+});
+// a call Chrome never answers (a --headed run with no screen to draw on, a hung page) fails loudly instead of waiting forever
+const CALL_MS = 90000;
+const send = (method, params = {}) => new Promise((r, j) => {
+  const i = ++seq;
+  const t = setTimeout(() => { delete pend[i]; j(new Error(`Chrome did not answer ${method} in ${CALL_MS / 1000} s` + (headed ? '; --headed needs a display that is awake (run it on the presenting machine, not over ssh or in a sandbox)' : ''))); }, CALL_MS);
+  pend[i] = m => { clearTimeout(t); r(m); };
+  ws.send(JSON.stringify({ id: i, method, params }));
+});
+const js = async (expr) => {
+  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text);
+  return r.result?.result?.value;
+};
+const shot = async (name) => {
+  const r = await send('Page.captureScreenshot', { format: 'png' });
+  const f = path.join(out, name + '.png');
+  fs.writeFileSync(f, Buffer.from(r.result.data, 'base64'));
+  return f;
+};
+const open = async (file) => {
+  await send('Page.navigate', { url: 'about:blank' });
+  await sleep(100);
+  watch = file === built;
+  await send('Page.navigate', { url: pathToFileURL(file).href + '#1' });
+  for (let k = 0; k < 100; k++) { await sleep(100); if (await js('!!(window.deck && document.readyState === "complete")').catch(() => false)) break; }
+  await sleep(300);
+};
+const settle = async (extra = 900) => {
+  for (let k = 0; k < 80; k++) { if (!(await js('window.__3deck ? window.__3deck.state().moving : false'))) break; await sleep(100); }
+  await sleep(extra);
+};
+await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
+await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: dpr, mobile: false });
+
+const results = [];
+const check = (name, ok, detail, ms) => {
+  const skipped = ok === 'skip';
+  results.push({ name, ok: skipped ? true : ok, ...(skipped ? { skipped: true } : {}), detail, ...(ms != null ? { ms } : {}) });
+  console.log(`${skipped ? 'SKIP' : ok ? 'PASS' : 'FAIL'}  ${name.padEnd(9)} ${detail || ''}${ms != null ? `  [${(ms / 1000).toFixed(1)}s]` : ''}`);
+};
+
+// ---------- visual checks: calm, clear, path ----------
+// All three look at the 3D picture only. Thresholds were calibrated on the demo decks; see references/qa.md.
+const ENGINE = 4;   // the stage.js hook level this verify.mjs needs (window.__3deck.v)
+const T = {
+  calmMs: 2400,        // calm: observation window (the first frame is dropped: scene easing may still be arriving)
+  calmFrames: 7,       // calm: screenshots in the window
+  moverPx: 3,          // calm A: an unmanaged object that moves this many screen px (1280x720) in the window fails
+  rangeLvl: 6,         // calm B: a cell 'moved' when its luminance range over the window exceeds this (0..255, after 3x3 blur)
+  blobMax: 0.03,       // calm B: ...and the largest connected patch of such cells exceeds this share of the frame
+  longSteps: [4, 5],   // calm C: scene seconds advanced between the compared frames (frame 7, +4 s, +9 s)
+  longLvl: 16,          // calm C: luminance range over the three frames that counts as moved
+  longMax: 0.04,       // calm C: largest connected patch of moved cells, share of the frame
+  flickStep: 1.5,      // calm B: a step between frames counts toward a reversal above this
+  flickAmp: 5,         // calm B: flicker: >= 2 direction reversals and a range above this
+  flickMax: 0.010,     // calm B: flicker: share of the frame
+  comfortSlack: 1.05,  // comfort: the deck's own pace limits (look.camera, from __3deck.comfort) plus rounding
+  comfortAng: 63,      // comfort: hard ceiling on the view's angular speed (deg/s), whatever the pace says (lively is 60)
+  comfortTr: 3.15,     // comfort: hard ceiling on camera travel, target distances per second (lively is 3)
+  comfortFx: 0.63,     // comfort: hard ceiling on the subject's swing across the screen, widths per second
+  comfortPitch: 80,    // comfort: view pitch beyond this tilts the horizon
+  readPx: 14,          // read: smallest anchored text, px at 1280x720
+  carrierArea: 0.5,    // carrier: the words of a data-on page cover at most this share of the frame (else it reads as a flat slide)
+  zfight: 0.0002,     // depth: a patch decided by depth rounding bigger than this share of the frame (about 180 px) fails
+  carrierCover: 0.08,  // carrier: at most this share of the words' area may be hidden by something in front
+  clearMax: 0.30,      // clear: share of the subject's rectangle covered by text
+  contrast: 3,         // contrast: the cover's and the end's words against the scene behind them (WCAG ratio, large text)
+  flatAbs: 1.5,        // path: luminance std-dev under this is flat whatever the ends look like
+  flatRel: 0.35,       // path: ...or a sample whose std-dev is under this fraction of the flatter end view's
+  flatBand: 0.70,      // path: ...or >70% of cells within +-flatBandW of one value, and 25 points more than either end
+  flatBandW: 6,
+  jump: 60,            // path: RGB distance of the average colour from the colour range of the two ends (0..441)
+  jumpDetail: 0.55,    // path: ...and only when the sample's std-dev is under this fraction of the flatter end's
+};
+// in-page helpers: hide everything but the canvas, reduce a screenshot to a small RGB grid
+const HELP = `(() => {
+  if (window.__v) return;
+  const st = document.createElement('style'); st.id = 'v-style'; st.setAttribute('data-3deck', ''); st.textContent = '';
+  document.head.appendChild(st);
+  window.__v = {
+    hide(on) { st.textContent = on ? 'body > *:not(#d3-gl) { visibility: hidden !important; } #stage, #stage * { visibility: hidden !important; }' : ''; },
+    noAnim(on) { st.textContent = on ? '#stage .slide, #stage .slide * { animation: none !important; transition: none !important; }' : ''; },
+    async grid(b64, w, h) {
+      const im = new Image(); im.src = 'data:image/jpeg;base64,' + b64; await im.decode();
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data, o = new Array(w * h * 3);
+      for (let k = 0, j = 0; k < d.length; k += 4) { o[j++] = d[k]; o[j++] = d[k + 1]; o[j++] = d[k + 2]; }
+      return o;
+    }
+  };
+})()`;
+const grab = async () => (await send('Page.captureScreenshot', { format: 'jpeg', quality: 70 })).result.data;
+const gridOf = async (w, h) => js(`__v.grid(${JSON.stringify(await grab())}, ${w}, ${h})`);
+const lumOf = rgb => { const o = new Array(rgb.length / 3); for (let k = 0; k < o.length; k++) o[k] = 0.299 * rgb[3 * k] + 0.587 * rgb[3 * k + 1] + 0.114 * rgb[3 * k + 2]; return o; };
+const meanRGB = rgb => { const n = rgb.length / 3, m = [0, 0, 0]; for (let k = 0; k < rgb.length; k++) m[k % 3] += rgb[k] / n; return m; };
+const std = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length); };
+// the share of cells within +-w of the most common value
+const bandShare = (a, w) => { const h = new Array(256).fill(0); a.forEach(v => h[Math.round(v)]++); let best = 0;
+  for (let c = 0; c < 256; c++) { let s = 0; for (let k = Math.max(0, c - w); k <= Math.min(255, c + w); k++) s += h[k]; best = Math.max(best, s); } return best / a.length; };
+const REG = [['upper left', 'upper', 'upper right'], ['left', 'centre', 'right'], ['lower left', 'lower', 'lower right']];
+const regionOf = (diff, w, h) => {
+  const sum = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], cnt = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const r = Math.min(2, Math.floor(y * 3 / h)), c = Math.min(2, Math.floor(x * 3 / w)); sum[r][c] += diff[y * w + x]; cnt[r][c]++; }
+  let best = [0, 0, -1]; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const m = sum[r][c] / cnt[r][c]; if (m > best[2]) best = [r, c, m]; }
+  return REG[best[0]][best[1]];
+};
+const zname = (meta, a) => a.kind === 'cover' ? 'cover' : `zone ${(meta.zones[a.zone] || {}).label || a.zone + 1}`;
+
+// calm: ambient motion is small. Two parts, measured together over 2.4 s with the idle drift off and api.motion.spin frozen:
+//  A  scene-graph audit: every visible object that moves by itself (not through api.motion or kit.walkPath) is named, with where it is
+//     on screen and how far it travels (stage.js __3deck.audit)
+//  B  pixels: 7 frames, 3D only, 160x90, 3x3 blur. Catches what is not a transform: shader motion (sliding water bands), lights that blink
+const grid3 = (a, w, h) => {
+  const o = new Array(a.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, n = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (x + i >= 0 && x + i < w && y + j >= 0 && y + j < h) { s += a[(y + j) * w + x + i]; n++; }
+    o[y * w + x] = s / n; }
+  return o;
+};
+const largest = (mask, w, h) => {   // biggest 4-connected blob in a boolean mask, as a share of the frame
+  const seen = new Uint8Array(mask.length); let best = 0;
+  for (let i = 0; i < mask.length; i++) { if (!mask[i] || seen[i]) continue; let n = 0; const st = [i]; seen[i] = 1;
+    while (st.length) { const j = st.pop(); n++; const x = j % w, y = (j / w) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const q = yy * w + xx; if (mask[q] && !seen[q]) { seen[q] = 1; st.push(q); } } }
+    best = Math.max(best, n); }
+  return best / mask.length;
+};
+const pixelStats = (frames, w, h) => {
+  const G = frames.map(f => grid3(f, w, h)), n = G[0].length, R = new Array(n), rev = new Array(n).fill(0), amp = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    let lo = 1e9, hi = -1e9, last = 0, r = 0;
+    for (let k = 0; k < G.length; k++) { const v = G[k][i]; lo = Math.min(lo, v); hi = Math.max(hi, v);
+      if (k) { const d = v - G[k - 1][i]; if (Math.abs(d) > T.flickStep) { const sg = d > 0 ? 1 : -1; if (last && sg !== last) r++; last = sg; } } }
+    R[i] = hi - lo; rev[i] = r; amp[i] = hi - lo;
+  }
+  const out = { R, rev };
+  out.share = th => R.filter(v => v > th).length / n;
+  out.blob = th => largest(R.map(v => v > th), w, h);
+  out.flick = rev.map((r, i) => r >= 2 && amp[i] > T.flickAmp);
+  out.flickShare = out.flick.filter(Boolean).length / n;
+  out.flickBlob = largest(out.flick, w, h);
+  return out;
+};
+async function calmCheck(meta, targets) {
+  const t0 = Date.now(), W = 160, H = 90, bad = [], rows = [], seenObj = new Map();
+  await js(HELP); await js('__v.hide(true); __3deck.freezeSpin && __3deck.freezeSpin(true)');
+  for (const k of targets) {
+    await js(`__3deck.seek(${k}, ${k}, 1); deck.go(${k}); __3deck.release(); __3deck.drift(false)`);
+    await sleep(1200);      // scene-side easing (lights, exposure) arrives
+    await js(`window.__v.aud = __3deck.audit(${T.calmMs}, 11); 0`);
+    const shots = [], t1 = Date.now();
+    for (let f = 0; f < T.calmFrames; f++) {
+      const due = t1 + f * T.calmMs / (T.calmFrames - 1);
+      await sleep(Math.max(0, due - Date.now()));
+      shots.push(await grab());
+    }
+    const frames = []; for (const g of shots) frames.push(lumOf(await js(`__v.grid(${JSON.stringify(g)}, ${W}, ${H})`)));
+    const aud = await js('window.__v.aud');
+    // C: scene time 4 s and 9 s later, without waiting: a large shader motion that is slow but wide shows up here
+    const longF = [frames[frames.length - 1]];
+    for (const sec of T.longSteps) { await js(`__3deck.advance(${sec})`); await sleep(220); longF.push(lumOf(await js(`__v.grid(${JSON.stringify(await grab())}, ${W}, ${H})`))); }
+    const G3 = longF.map(f => grid3(f, W, H)), R3 = G3[0].map((_, i) => Math.max(...G3.map(g => g[i])) - Math.min(...G3.map(g => g[i])));
+    const longBlob = largest(R3.map(v => v > T.longLvl), W, H);
+    const label = zname(meta, meta.at[k]), st = pixelStats(frames.slice(1), W, H);
+    if (process.env.VERIFY_DEBUG) fs.writeFileSync(path.join(out, `calm-${k + 1}.json`), JSON.stringify({ frames, aud, longF }));
+    // A: named movers
+    const movers = aud.filter(a => a.px > T.moverPx);
+    for (const m of movers) {
+      const key = m.id || (m.name + '|' + (m.at || []).join(',')); const prev = seenObj.get(key);
+      if (!prev || prev.px < m.px) seenObj.set(key, { ...m, label, slide: k + 1 });
+    }
+    if (longBlob > T.longMax) bad.push(`${label} (slide ${k + 1}): the ${regionOf(R3.map(v => +(v > T.longLvl)), W, H)} keeps changing over ~${T.longSteps.reduce((a, b) => a + b, 0)} s of scene time (patch ${(longBlob * 100).toFixed(0)}% of the frame): a shader moves a large area too far; keep shader motion of large areas under about 0.5 units with periods over 8 s (pitfalls.md)`);
+    // B: pixels
+    const sh = st.share(T.rangeLvl), blob = st.blob(T.rangeLvl), fl = st.flickShare;
+    rows.push(`${label}: long ${(longBlob * 100).toFixed(1)}%, ${movers.length} movers, range>${T.rangeLvl} ${(sh * 100).toFixed(1)}% (blob ${(blob * 100).toFixed(1)}%), flicker ${(fl * 100).toFixed(1)}%`);
+    const reg = mask => regionOf(mask.map(v => +v), W, H);
+    if (blob > T.blobMax) bad.push(`${label} (slide ${k + 1}): a ${(blob * 100).toFixed(0)}% patch of the picture, in the ${reg(st.R.map(v => v > T.rangeLvl))}, drifts by more than ${T.rangeLvl} levels in ${(T.calmMs / 1000).toFixed(1)} s with nothing in the scene graph moving it: shader motion (sliding water or cloud bands, a light that fades). Slow it so edges move under about 0.5 units and periods are over 8 s`);
+    if (fl > T.flickMax) bad.push(`${label} (slide ${k + 1}): something blinks faster than once every 3 s, in the ${reg(st.flick)} (${(fl * 100).toFixed(1)}% of the frame): a light or glow flickers. Use api.motion.pulse with period >= 3 s and amp <= 0.15`);
+  }
+  const FIX = { sway: 'it swings back and forth by hand: use api.motion.sway(obj, { axis, amp, speed }) (amp <= 0.03 rad)', bob: 'it bobs up and down by hand: use api.motion.bob(obj, { amp })',
+    turn: 'it turns by hand: for a continuous turn use api.motion.spin(obj, { axis, speed }) (speed <= 1.2 rad/s), for a swing back and forth api.motion.sway(obj, { axis, amp, speed }) (amp <= 0.03 rad)',
+    travel: 'it travels by hand: use api.motion.along(obj, points, speed) for things, kit.walkPath(person, points) for people',
+    breathe: 'its scale changes by hand: use api.motion.breathe(obj) (at most 1%)' };
+  for (const m of seenObj.values()) {
+    const where = regionOf2(m.cx, m.cy), amount = m.kind === 'sway' || m.kind === 'turn' ? `${m.deg} deg` : `${m.move} units`;
+    bad.push(`${m.label} (slide ${m.slide}): "${m.name}" at world (${(m.at || []).join(', ')}), size ${m.size}, moves ${m.px > 500 ? '500+' : m.px} px (${where}, ${amount} in ${(T.calmMs / 1000).toFixed(1)} s) - ${FIX[m.kind]}`);
+  }
+  if (process.env.VERIFY_DEBUG) console.log('  calm rows:', rows.join(' | '));
+  await js('__3deck.drift(true); __v.hide(false); __3deck.freezeSpin && __3deck.freezeSpin(false)');
+  check('calm', !bad.length, bad.length ? bad.join(' | ') : `drift off, spin frozen, 7 frames over ${T.calmMs / 1000} s + scene-graph audit: ${rows.join('; ')}`, Date.now() - t0);
+}
+const regionOf2 = (cx, cy) => REG[Math.min(2, Math.max(0, Math.floor(cy * 3)))][Math.min(2, Math.max(0, Math.floor(cx * 3)))];
+
+// clear: after revealing every build step, the subject's rectangle must not sit under text
+// contrast: the cover, the end and a page's own title (h1/h2 not on a carrier) stand on the scene with no card. For each line of those words, the letters' colour
+// against the mean of what is behind them (the shade stage.js lays under them included, the letters themselves hidden);
+// the worst line per slide must reach T.contrast. Text shadows are not counted: they help, they are not a floor.
+async function contrastCheck(meta) {
+  const t0 = Date.now(), bad = [], rows = [], W = 320, H = 180;
+  const full = (meta.at || []).map((a, k) => [a, k]).filter(([a]) => a.kind === 'cover' || a.kind === 'end').map(([, k]) => k);
+  // and the own title (h1/h2 straight under the slide, not on a carrier) of every other page: it stands on the scene too
+  const titled = (await js(`deck.slides.map((sl, k) => sl.querySelector(':scope > h1, :scope > h2') ? k : -1).filter(k => k >= 0)`)).filter(k => !full.includes(k));
+  const ks = full.concat(titled).sort((a, b) => a - b);
+  if (!ks.length) return check('contrast', 'skip', 'no cover, end or bare title', Date.now() - t0);
+  await js(HELP);
+  for (const k of ks) {
+    await js(`__3deck.seek(${k}, ${k}, 1); deck.go(${k}); (() => { const sl = deck.slides[${k}]; while (sl._s < sl._max) deck.next(); })()`);
+    await settle(1300);
+    // let any entrance (a leaning crawl) finish, then the stage's own shade fit (stage.js shadeFit) run
+    await js(`Promise.all(deck.slides[${k}].getAnimations({ subtree: true }).filter(a => isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished.catch(() => 0)))`);
+    await settle(400);
+    const lines = await js(`(() => {
+      const sl = deck.slides[${k}], out = [], r = document.createRange();
+      const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const tw = document.createTreeWalker(${full.includes(k) ? 'sl' : "sl.querySelector(':scope > h1, :scope > h2')"}, NodeFilter.SHOW_TEXT);
+      for (let n; (n = tw.nextNode());) {
+        const e = n.parentElement;
+        if (!n.nodeValue.trim() || e.closest('[data-3deck], .foot, .glass, .card, [data-on], [data-at]')) continue;
+        const cs = getComputedStyle(e), m = cs.color.match(/[\\d.]+/g).map(Number);
+        if (m.length > 3 && m[3] < 0.05) continue;
+        r.selectNodeContents(n);
+        for (const q of r.getClientRects()) if (q.width > 4 && q.height > 4)
+          out.push({ x0: q.left / innerWidth, y0: q.top / innerHeight, x1: q.right / innerWidth, y1: q.bottom / innerHeight,
+            L: 0.2126 * lin(m[0]) + 0.7152 * lin(m[1]) + 0.0722 * lin(m[2]), t: n.nodeValue.trim().slice(0, 14) });
+      }
+      return out;
+    })()`);
+    await js(`document.getElementById('v-style').textContent = '#stage .slide * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }'`);
+    await sleep(120);
+    const rgb = await gridOf(W, H);
+    await js(`document.getElementById('v-style').textContent = ''`);
+    const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    let worst = null;
+    for (const l of lines) {
+      let s = 0, n = 0;
+      for (let y = Math.floor(l.y0 * H); y <= Math.min(H - 1, Math.floor(l.y1 * H)); y++)
+        for (let x = Math.floor(l.x0 * W); x <= Math.min(W - 1, Math.floor(l.x1 * W)); x++) {
+          const j = 3 * (y * W + x); s += 0.2126 * lin(rgb[j]) + 0.7152 * lin(rgb[j + 1]) + 0.0722 * lin(rgb[j + 2]); n++;
+        }
+      if (!n) continue;
+      const B = s / n, ratio = (Math.max(B, l.L) + 0.05) / (Math.min(B, l.L) + 0.05);
+      if (!worst || ratio < worst.ratio) worst = { ratio, t: l.t };
+    }
+    if (!worst) continue;
+    rows.push(`${k + 1}:${worst.ratio.toFixed(1)}`);
+    if (worst.ratio < T.contrast) bad.push(`slide ${k + 1}: "${worst.t}" stands at ${worst.ratio.toFixed(1)}:1 against the scene behind it (want ${T.contrast}:1). ${full.includes(k) ? 'Turn the camera of the cover or end to a darker part of the scene' : 'Put the title on a carrier, or turn the view to a darker part of the scene'}, or give that line a lighter colour`);
+  }
+  await js('__3deck.release()');
+  check('contrast', !bad.length, bad.length ? bad.join(' | ') : `words standing on the scene (cover, end, bare titles) stand clear of it (worst line per slide: ${rows.join(' ')})`, Date.now() - t0);
+}
+
+async function clearCheck(meta) {
+  const t0 = Date.now(), bad = [], rows = []; let have = 0;
+  await js(HELP); await js('__v.noAnim(true)');
+  for (let k = 0; k < meta.n; k++) {
+    const r = await js(`(async () => {
+      __3deck.seek(${k}, ${k}, 1); deck.go(${k});
+      const sl = deck.slides[${k}]; while (sl._s < sl._max) deck.next();
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const s = __3deck.subject(); if (!s) return null;
+      const x0 = Math.max(0, s.x), y0 = Math.max(0, s.y), x1 = Math.min(innerWidth, s.x + s.w), y1 = Math.min(innerHeight, s.y + s.h);
+      if (x1 - x0 < 1 || y1 - y0 < 1) return { off: true, subject: s };
+      // cards by their box; bare text by the lines it actually fills (a <p> box is as wide as its column, its words are not)
+      const live = e => !e.closest('[data-3deck], [data-on], [data-at]');   // text anchored to a surface is not 'in front of' its own subject
+      const rects = [...sl.querySelectorAll('.glass, .card')].filter(live).map(e => e.getBoundingClientRect());
+      for (const e of [...sl.querySelectorAll('h1, h2, p, ul, ol, table')].filter(live)) {
+        const tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        for (let n; (n = tw.nextNode());) { if (!n.nodeValue.trim()) continue; const r = document.createRange(); r.selectNodeContents(n); rects.push(...r.getClientRects()); }
+      }
+      for (let k = rects.length; k--;) if (!(rects[k].width > 2 && rects[k].height > 2)) rects.splice(k, 1);
+      let hit = 0, N = 40;
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const px = x0 + (i + 0.5) / N * (x1 - x0), py = y0 + (j + 0.5) / N * (y1 - y0);
+        if (rects.some(q => px >= q.left && px <= q.right && py >= q.top && py <= q.bottom)) hit++;
+      }
+      return { cover: hit / (N * N), subject: s };
+    })()`);
+    if (!r) continue;
+    have++;
+    if (r.off) { rows.push(`${k + 1}:off-screen`); continue; }
+    rows.push(`${k + 1}:${Math.round(r.cover * 100)}%`);
+    if (r.cover > T.clearMax) bad.push(`slide ${k + 1}: text covers ${Math.round(r.cover * 100)}% of the subject (limit ${T.clearMax * 100}%)`);
+  }
+  await js('__v.noAnim(false); __3deck.release()');
+  const ms = Date.now() - t0;
+  if (!have) check('clear', 'skip', 'this scene gives no subject (view(at).subject = {x,y,z,r}); see references/scene-contract.md', ms);
+  else check('clear', !bad.length, bad.length ? bad.join(' | ') : `${have}/${meta.n} slides have a subject, none under text: ${rows.join(' ')}`, ms);
+}
+
+// path: camera moves must not pass through a wall or jump. Every frame is judged against the move's own two end
+// views, so a scene that is dark or flat everywhere (deep space) is not punished: a sample fails only when it is
+// much flatter than both ends, or its average colour sits far off the colours of both ends.
+async function pathCheck(meta, moves) {
+  const t0 = Date.now(), W = 64, H = 36, bad = []; let samples = 0;
+  await js(HELP); await js('__v.hide(true)');
+  const endCache = {};
+  const stats = rgb => { const l = lumOf(rgb); return { m: meanRGB(rgb), sd: std(l), band: bandShare(l, T.flatBandW) }; };
+  const endOf = async k => endCache[k] ||= (await js(`__3deck.seek(${k}, ${k}, 1)`), await sleep(220), stats(await gridOf(W, H)));
+  const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  // distance from point p to the segment between colours a and b
+  const segDist = (p, a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    const L = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2, u = L ? Math.max(0, Math.min(1, (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / L)) : 0;
+    return dist(p, [a[0] + ab[0] * u, a[1] + ab[1] * u, a[2] + ab[2] * u]); };
+  for (const [a, b] of moves) {
+    const name = `${meta.at[a].kind === 'cover' ? 'cover' : 'slide ' + (a + 1)} -> ${meta.at[b].kind === 'end' ? 'end' : 'slide ' + (b + 1)}`;
+    const e0 = await endOf(a), e1 = await endOf(b), sdEnd = Math.min(e0.sd, e1.sd), bandEnd = Math.max(e0.band, e1.band);
+    for (const t of [0.25, 0.5, 0.75]) {
+      await js(`__3deck.seek(${a}, ${b}, ${t})`); await sleep(220);
+      const s = stats(await gridOf(W, H)); samples++;
+      const off = segDist(s.m, e0.m, e1.m), flatRel = s.sd / Math.max(sdEnd, 1);
+      if (process.env.VERIFY_DEBUG) console.log(`  path ${name} t=${t} std=${s.sd.toFixed(1)} (ends ${e0.sd.toFixed(1)}/${e1.sd.toFixed(1)}) band=${s.band.toFixed(2)} (ends ${e0.band.toFixed(2)}/${e1.band.toFixed(2)}) colourOff=${off.toFixed(0)}`);
+      const why = [];
+      if (s.sd < T.flatAbs || flatRel < T.flatRel) why.push(`flat (std ${s.sd.toFixed(1)} vs ${sdEnd.toFixed(1)} at the ends)`);
+      else if (s.band > T.flatBand && s.band > bandEnd + 0.25) why.push(`nearly flat (${Math.round(s.band * 100)}% of cells in one band, ends ${Math.round(bandEnd * 100)}%)`);
+      // a colour far from both ends counts only with less detail than the flatter end: a wall seen up close is
+      // plain, while a pan past other things in the room (wood, a screen) between two white boards is not
+      if (off > T.jump && s.sd < sdEnd * T.jumpDetail) why.push(`average colour is ${Math.round(off)} away from both ends, with less detail (std ${s.sd.toFixed(1)} vs ${sdEnd.toFixed(1)})`);
+      if (why.length) bad.push(`${name} t=${t}: ${why.join(', ')}`);
+    }
+  }
+  await js('__3deck.release(); __v.hide(false)');
+  check('path', !bad.length, bad.length ? bad.join(' | ') : `${moves.length} moves, ${samples} samples, all continuous`, Date.now() - t0);
+}
+
+async function visual(meta, film) {
+  const at = meta.at || [];
+  const skipped = n => skip.has(n) ? (check(n, 'skip', byOnly.has(n) ? 'not asked for by --only' : 'left out by --skip'), true) : false;
+  const pages = at.map((a, k) => [a, k]).filter(([a]) => a.kind === 'page' && a.zone >= 0);
+  const zoneFirst = [...new Set(pages.map(([a]) => a.zone))].map(z => pages.find(([a]) => a.zone === z)[1]);
+  if (!meta.ok3d) { for (const n of VISUAL) skipped(n) || check(n, 'skip', `3D did not start: ${meta.why}`); return; }
+  if (!skipped('calm')) await calmCheck(meta, [0, ...zoneFirst]);
+  if (!skipped('depth')) await depthCheck(meta);
+  if (!skipped('clear')) await clearCheck(meta);
+  if (!skipped('contrast')) await contrastCheck(meta);
+  if (!skipped('path')) {
+    const seq = [0, ...zoneFirst, meta.n - 1].filter((k, i, a) => a.indexOf(k) === i);
+    const moves = []; for (let i = 0; i + 1 < seq.length; i++) moves.push([seq[i], seq[i + 1]]);
+    if (film && !moves.some(m => m[0] === film[0] && m[1] === film[1])) moves.push(film);
+    await pathCheck(meta, moves);
+  }
+  if (!skipped('comfort')) await comfortCheck(meta);
+  if (!skipped('place')) await placeCheck(meta);
+  if (!skipped('read') || !skipped('carrier')) await readCheck(meta, skipped);
+  await js('deck.go(0)'); await settle(300);
+}
+
+// depth: z-fighting. Two faces at (nearly) the same place fight for the same depth; which one wins changes with the tiniest
+// camera move, so the patch shimmers or flickers in blocks, worst on real GPUs. stage.js zfight() renders the settled view
+// twice with different near planes and names the objects under each patch that changed.
+async function depthCheck(meta) {
+  const t0 = Date.now(), bad = [], seen = new Set(); let worst = 0;
+  for (let k = 0; k < meta.n; k++) {
+    const z = await js(`(async () => { __3deck.seek(${k}, ${k}, 1); deck.go(${k}); await new Promise(r => setTimeout(r, 250)); return __3deck.zfight(); })()`);
+    if (!z) continue;
+    for (const p of z.patches) {
+      worst = Math.max(worst, p.share);
+      if (p.share < T.zfight) continue;
+      const at = p.hits[0] ? p.hits[0].at.join(', ') : '?', key = p.hits.map(h => h.at.map(v => Math.round(v * 2)).join(',')).join('|');
+      if (seen.has(key)) continue; seen.add(key);
+      const who = p.hits.length > 1 ? `two faces (colours ${p.hits.map(h => h.color).join(' and ')})` : `a face (colour ${p.hits[0] ? p.hits[0].color : '?'}) and something behind it`;
+      bad.push(`slide ${k + 1}: ${who} at world (${at}) fight for the same depth over ${(p.share * 100).toFixed(2)}% of the frame (${regionOf2(p.x, p.y)}): it flickers as the camera moves. Move the flat one at least 1 cm off the face it sits on (kit planes already do), or leave one out`);
+    }
+  }
+  await js('__3deck.release()');
+  check('depth', !bad.length, bad.length ? bad.join(' | ') : `${meta.n} slides, no faces fighting for depth (largest patch ${(worst * 100).toFixed(3)}%)`, Date.now() - t0);
+}
+
+// comfort: how hard each camera move is on the eye. For every page turn, both directions, the engine's own duration for the move
+// (stage.js moveDur, which also samples a scene's travel()) against the limits. A move that would need more than ~3 s dissolves instead of flying.
+async function comfortCheck(meta) {
+  const t0 = Date.now(), bad = [], dis = [], slow = [], n = meta.n; let moves = 0, worstAng = 0, worstTr = 0, worstFx = 0, longest = [0, ''];
+  for (let k = 0; k + 1 < n; k++) for (const [a, b] of [[k, k + 1], [k + 1, k]]) {
+    const c = await js(`JSON.stringify(__3deck.comfort(${a}, ${b}))`).then(JSON.parse), pair = `${a + 1}->${b + 1}`; moves++;
+    if (c.dissolve) { dis.push(pair); continue; }
+    worstAng = Math.max(worstAng, c.ang); worstTr = Math.max(worstTr, c.tr); worstFx = Math.max(worstFx, c.fx);
+    if (c.dur > longest[0]) longest = [c.dur, pair];
+    const L = c.limits || {}, lim = (v, hard) => Math.round(Math.min(hard, (v || hard) * T.comfortSlack) * 100) / 100;
+    const la = lim(L.ang, T.comfortAng), lt = lim(L.tr, T.comfortTr), lf = lim(L.fx, T.comfortFx);
+    if (c.ang > la) bad.push(`slides ${pair}: the view turns up to ${c.ang} deg/s (limit ${la})`);
+    if (c.tr > lt) bad.push(`slides ${pair}: the camera travels ${c.tr} target-distances/s (limit ${lt})`);
+    if (c.fx > lf) bad.push(`slides ${pair}: the subject swings across the screen at ${c.fx} widths/s (limit ${lf})`);
+    if (c.pitch > T.comfortPitch) bad.push(`slides ${pair}: pitch reaches ${c.pitch} deg, the horizon would tilt or flip (limit ${T.comfortPitch})`);
+    if (c.dur > 2500) slow.push(`${pair} ${(c.dur / 1000).toFixed(1)} s`);
+  }
+  const dd = [...new Set(dis.map(p => p.split('->').map(Number).sort((x, y) => x - y).join('-')))];
+  check('comfort', !bad.length, bad.length ? bad.join(' | ') : `${moves} moves (both directions); ${dis.length} dissolve${dd.length ? ' (' + dd.join(', ') + ')' : ''}, the rest fly; peaks ${worstAng} deg/s, ${worstTr} target-distances/s, longest ${(longest[0] / 1000).toFixed(1)} s (${longest[1]})`, Date.now() - t0);
+}
+
+// place: with "text": "world" in 3deck.json, every content page puts its words on an object (data-on / data-at) or says data-float
+async function placeCheck(meta) {
+  const t0 = Date.now(), mode = (meta.cfg && meta.cfg.text) || 'float';
+  const info = await js(`deck.slides.map((s, k) => ({ k, anchored: !!s.querySelector('[data-on], [data-at]'), float: s.hasAttribute('data-float') || !!s._lean }))`);
+  const pages = info.filter(p => meta.at[p.k] && meta.at[p.k].kind === 'page');
+  // a name the scene never registered silently leaves a flat card where the deck asked for a thing in the world
+  const miss = await js(`(() => { const A = window.__3deckAnchor; if (!A) return []; const S = A.surfaces, P = A.points, out = [];
+    deck.slides.forEach((s, k) => {
+      s.querySelectorAll('[data-on]').forEach(e => { const n = e.dataset.on; if (!S[n] && !(S[n + '.L'] && S[n + '.R'])) out.push('slide ' + (k + 1) + ' data-on="' + n + '"'); });
+      s.querySelectorAll('[data-at]').forEach(e => { const n = e.dataset.at; if (!P[n]) out.push('slide ' + (k + 1) + ' data-at="' + n + '"'); });
+    }); return out; })()`);
+  // data-on / data-at inside a wrapper (a row of cards, a list): the wrapper's layout, clipping and motion fight the engine
+  const nest = await js(`(() => { const out = []; deck.slides.forEach((s, k) => s.querySelectorAll('[data-on], [data-at]').forEach(e => {
+      // a callout lifted out of its row by the engine (anchor.js) is a direct child by now; one still nested was not liftable
+      if (e.parentElement !== s && !e.parentElement.closest('[data-on]')) out.push('slide ' + (k + 1) + ' ' + (e.dataset.on ? 'data-on="' + e.dataset.on : 'data-at="' + e.dataset.at) + '"'); })); return out; })()`);
+  const nestMsg = nest.length ? `${nest.join(', ')} sit inside a wrapper that has words of its own (an arrow between cards, a heading in the row) or inside another callout: the engine lifts callouts out of a row or a list only when nothing else is left in it. Drop the arrows or move the heading out of the row; the leader lines show what each callout is about` : '';
+  const missMsg = miss.length ? `${miss.join(', ')}: the scene registered no such surface or point, so the words stay a flat card. Use a name from the scene's list (scene file header; __3deckAnchor.surfaces / .points), or register it in the scene` : '';
+  const named = [missMsg, nestMsg].filter(Boolean);
+  if (mode !== 'world') return check('place', !named.length, named.length ? named.join(' | ') : `text floats; ${pages.filter(p => p.anchored).length} of ${pages.length} pages anchored`, Date.now() - t0);
+  const loose = pages.filter(p => !p.anchored && !p.float).map(p => p.k + 1);
+  const bad = [];
+  if (loose.length) bad.push(`slides ${loose.join(', ')} float in a world-text deck: put their words on the object they talk about (data-on for a real carrier, data-at for a callout), or, when nothing in the scene fits, let them lean back (data-lean) or mark the section data-float`);
+  bad.push(...named);
+  check('place', !bad.length, bad.length ? bad.join(' | ') : `world text: all ${pages.length} pages anchored, leaning or marked data-float, every name registered by the scene, none nested`, Date.now() - t0);
+}
+
+// read: text anchored to a surface must still be readable once the camera has settled (at 1280x720)
+async function readCheck(meta, skipped) {
+  const t0 = Date.now(), bad = [], cbad = [], cinfo = [];
+  const doRead = !skip.has('read'), doCar = !skip.has('carrier');
+  // surfaces (items) and callouts (calls) alike; callouts hide while their pins are small, so read them once settled
+  const ALL = `[...__3deckAnchor.items().map(i => ({ k: i.k, name: i.name, eff: i.eff, kind: 'surface', area: i.area, cover: i.cover, alpha: i.info ? i.info.alpha : 0 })), ...(__3deckAnchor.calls ? __3deckAnchor.calls().map(c => ({ k: c.k, name: c.name, eff: c.minPx, kind: 'callout' })) : [])]`;
+  // words that lean back (data-lean): runtime.js eases the tilt until every line reads; a block it could not save is too long
+  const leans = doRead ? await js(`deck.slides.map((s, k) => s._lean ? { k, deg: s._lean.deg, px: s._lean.minPx, ok: s._lean.ok } : null).filter(Boolean)`) : [];
+  for (const l of leans) if (!l.ok) bad.push(`slide ${l.k + 1}: the leaning words (data-lean) get as small as ${l.px} px even at ${l.deg} degrees (limit ${T.readPx}); shorten the block, or drop data-lean on that slide`);
+  const leanNote = leans.length ? `; leaning: ${leans.map(l => `${l.k + 1} at ${l.deg} deg`).join(', ')}` : '';
+  const ks = await js(`window.__3deckAnchor ? [...new Set(${ALL}.map(i => i.k))] : null`);
+  if ((!ks || !ks.length) && leans.length) { if (doRead) check('read', !bad.length, bad.length ? bad.join(' | ') : `no anchored text${leanNote}, every leaning line at least ${T.readPx} px`, Date.now() - t0); if (doCar) check('carrier', 'skip', 'no page on a carrier (data-on) in this deck', Date.now() - t0); return; }
+  if (!ks || !ks.length) { if (doRead) check('read', 'skip', 'no anchored text (data-on / data-at) in this deck', Date.now() - t0); if (doCar) check('carrier', 'skip', 'no page on a carrier (data-on) in this deck', Date.now() - t0); return; }
+  let n = 0;
+  for (const k of ks) {
+    const items = await js(`(async () => {
+      __3deck.seek(${k}, ${k}, 1); deck.go(${k}); const sl = deck.slides[${k}]; while (sl._s < sl._max) deck.next();
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150))));
+      // shown callouts that overlap each other or the slide's title
+      const box = r => ({ l: r.left ?? r.l, t: r.top ?? r.t, r: r.right ?? r.r, b: r.bottom ?? r.b });
+      const ov = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 2 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 2;
+      const cs = (__3deckAnchor.calls ? __3deckAnchor.calls() : []).filter(c => c.k === ${k} && c.info && c.info.alpha > 0.5).map(c => ({ n: c.name, r: box(c.rect) }));
+      const hd = sl.querySelector(':scope > h1, :scope > h2'), clash = [];
+      if (hd && hd.offsetWidth) { const rg = document.createRange(); rg.selectNodeContents(hd); const hr = box(rg.getBoundingClientRect()); cs.forEach(c => { if (ov(c.r, hr)) clash.push('"' + c.n + '" covers the title'); }); }
+      cs.forEach((c, i) => cs.slice(i + 1).forEach(d => { if (ov(c.r, d.r)) clash.push('"' + c.n + '" and "' + d.n + '" overlap'); }));
+      return { items: ${ALL}.filter(i => i.k === ${k}), clash };
+    })()`).then(r => { for (const c of r.clash) bad.push(`slide ${k + 1}: callout ${c}; shorten the labels, give one a data-side, or let the view stand back so the pins spread out`); return r.items; });
+    for (const it of items.filter(i => i.kind === 'surface' && i.alpha > 0.5)) {
+      cinfo.push(`${k + 1} ${Math.round(it.area * 100)}%`);
+      if (it.area > T.carrierArea) cbad.push(`slide ${k + 1}: the words on "${it.name}" cover ${Math.round(it.area * 100)}% of the frame (limit ${Math.round(T.carrierArea * 100)}%): it reads as a flat slide in a frame, not as a thing in the scene. Let the engine frame the carrier (drop the scene's own view for it), or give it a bigger carrier`);
+      // something passing (a walker, a bird) may be in front at this instant; only what stays in front counts:
+      // move scene time on twice by 2 s and keep the smallest share hidden
+      if (it.cover != null && it.cover > T.carrierCover) {
+        for (let r = 0; r < 2 && it.cover > T.carrierCover; r++) {
+          const c2 = await js(`(async () => { __3deck.advance(2); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120)))); const i = __3deckAnchor.items().find(i => i.k === ${k} && i.name === ${JSON.stringify(it.name)}); return i ? i.cover : null; })()`);
+          if (c2 != null) it.cover = Math.min(it.cover, c2);
+        }
+      }
+      if (it.cover != null && it.cover > T.carrierCover) cbad.push(`slide ${k + 1}: something in the scene stands in front of the words on "${it.name}" (${Math.round(it.cover * 100)}% hidden, limit ${Math.round(T.carrierCover * 100)}%); move it out of the line of sight, or set the surface's shot (yaw / eye) so the camera stands clear`);
+    }
+    for (const it of items) { n++; if (it.eff != null && it.eff < T.readPx) bad.push(`slide ${k + 1}: ${it.kind === 'callout' ? 'the callout at' : 'text on'} "${it.name}" is about ${it.eff} px tall at 1280x720 (limit ${T.readPx}); ${it.kind === 'callout' ? 'raise its font size in the deck' : 'cut the text, or use a bigger surface or the book spread'}`); }
+  }
+  await js('__3deck.release()');
+  if (doRead) check('read', !bad.length, bad.length ? bad.join(' | ') : `${n} anchored elements and callouts, all text at least ${T.readPx} px, no callout over another or over the title${leanNote}`, Date.now() - t0);
+  if (doCar) check('carrier', cinfo.length ? !cbad.length : 'skip', cbad.length ? cbad.join(' | ') : cinfo.length ? `${cinfo.length} carrier pages shot in their surroundings, nothing in front of the words (words cover: ${cinfo.join(', ')})` : 'no page on a carrier (data-on) in this deck', Date.now() - t0);
+}
+
+// text of each slide, without anything 3deck added
+const TEXTS = `[...document.querySelectorAll('#stage > .slide')].map(s => { const c = s.cloneNode(true); c.querySelectorAll('[data-3deck], script, style').forEach(n => n.remove()); return c.textContent.replace(/\\s+/g, ' ').trim(); })`;
+
+try {
+  await open(built);
+  const meta = await js(`({ n: deck.slides.length, ok3d: !!(window.__3deck && window.__3deck.ok), why: window.__3deck && window.__3deck.why,
+    cfg: window.__3DECK__, v: window.__3deck && window.__3deck.v, zones: window.__3deck && window.__3deck.zones ? window.__3deck.zones.map(z => ({ label: z.label })) : [], steps: deck.slides.map(s => s._max), at: window.__3deck && window.__3deck.at })`);
+
+  if (meta.ok3d && (meta.v || 0) < ENGINE) {
+    check('engine', false, `this build is older than verify.mjs (engine level ${meta.v || 0}, needs ${ENGINE}); rebuild it with build.py`);
+    throw new Error('__only');
+  }
+  if (only) { await visual(meta, null); throw new Error('__only'); }
+
+  if (!shotsOnly) {
+    // text
+    if (source) {
+      const mine = await js(TEXTS);
+      watch = false;
+      await send('Page.navigate', { url: pathToFileURL(source).href });
+      await sleep(600);
+      let theirs = await js(TEXTS);
+      for (const [a, b] of (meta.cfg?.renumber || [])) {
+        const strip = s => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+        theirs = theirs.map(t => t.split(strip(a)).join(strip(b)));
+      }
+      const A = [...mine].sort(), B = [...theirs].sort();
+      const missing = B.filter(t => !A.includes(t)), extra = A.filter(t => !B.includes(t));
+      // for each changed slide, show the words around the first difference
+      const where = missing.map(m => {
+        let best = null, bestK = -1;
+        for (const e of extra) { let k = 0; while (k < m.length && m[k] === e[k]) k++; if (k > bestK) { bestK = k; best = e; } }
+        if (best == null) return `missing slide: "${m.slice(0, 50)}"`;
+        return `flat "…${m.slice(Math.max(0, bestK - 12), bestK + 16)}…" vs 3D "…${best.slice(Math.max(0, bestK - 12), bestK + 16)}…"`;
+      });
+      if (extra.length > missing.length) where.push(`${extra.length - missing.length} unexpected slide(s)`);
+      check('text', A.length === B.length && !missing.length && !extra.length, `${A.length} slides` + (where.length ? '; ' + where.join(' | ') : ''));
+      await open(built);
+    } else check('text', false, 'skipped: pass --source <flat deck.html>');
+
+    // walk
+    errors.length = 0;
+    const presses = meta.steps.reduce((a, s) => a + s + 1, 0) - 1;
+    const walk = await js(`(async () => {
+      const seen = []; deck.go(0); await new Promise(r => setTimeout(r, 50));
+      for (let k = 0; k < ${presses}; k++) { deck.next(); seen.push(deck.index()); await new Promise(r => setTimeout(r, 30)); }
+      return { last: deck.index(), step: deck.slides[deck.index()]._s, seen: [...new Set(seen)].length };
+    })()`);
+    check('walk', walk.last === meta.n - 1 && walk.step === meta.steps[meta.n - 1] && !errors.length,
+      `${presses} presses reach slide ${walk.last + 1}/${meta.n}, step ${walk.step}` + (errors.length ? `; console errors: ${errors.slice(0, 3).join(' | ')}` : ''));
+    await settle(1200);
+    const st = await js(`({ active: document.querySelectorAll('#stage > .slide.active').length, leaving: document.querySelectorAll('#stage > .slide.leaving').length, moving: window.__3deck && window.__3deck.state().moving })`);
+    check('settle', st.active === 1 && !st.leaving && !st.moving, JSON.stringify(st));
+
+    // rapid
+    await js('deck.go(0)'); await settle(300);
+    await js(`(async () => { for (let k = 0; k < 25; k++) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await new Promise(r => setTimeout(r, 40)); } })()`);
+    await sleep(3200);
+    const rp = await js(`({ idx: deck.index(), active: document.querySelectorAll('#stage > .slide.active').length, leaving: document.querySelectorAll('#stage > .slide.leaving').length, moving: window.__3deck && window.__3deck.state().moving })`);
+    check('rapid', rp.active === 1 && !rp.leaving && !rp.moving, JSON.stringify(rp));
+
+    // fps during a long move (cover -> end -> cover)
+    if (meta.ok3d) {
+      await js('deck.go(0)'); await settle(200);
+      const fps = await js(`(async () => { const p = window.__3deck.fps(2400); deck.go(deck.slides.length - 1); setTimeout(() => deck.go(0), 1200); return p; })()`);
+      check('fps', fps >= (headed ? 50 : 20), `${fps} fps${headed ? '' : ' (headless, indicative only; run --headed on the presenting machine)'}`);
+    } else check('fps', false, `3D did not start: ${meta.why}`);
+  }
+
+  // screenshots: cover, first page of each zone, end; filmstrip of the longest move
+  const shots = [];
+  const at = meta.at || [];
+  const firsts = [0];
+  const seenZ = new Set();
+  at.forEach((a, k) => { if (a.kind === 'page' && (allShots || (a.zone >= 0 && !seenZ.has(a.zone)))) { seenZ.add(a.zone); firsts.push(k); } });
+  firsts.push(meta.n - 1);
+  for (const k of firsts) {
+    await js(`deck.go(${k})`); await settle(1300);
+    shots.push(await shot(`slide-${String(k + 1).padStart(2, '0')}`));
+  }
+  let film = null;
+  if (meta.ok3d) {
+    // the longest hop between neighbouring slides
+    let best = [0, 1], bestD = -1;
+    for (let k = 0; k + 1 < meta.n; k++) {
+      const d = await js(`(() => { const a = __3deck.view(${k}), b = __3deck.view(${k + 1}); return Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z) + Math.abs(Math.log(a.d/b.d))*a.d; })()`);
+      if (d > bestD) { bestD = d; best = [k, k + 1]; }
+    }
+    await js(`deck.go(${best[1]})`); await settle(1300);
+    for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      await js(`__3deck.seek(${best[0]}, ${best[1]}, ${t})`); await sleep(250);
+      shots.push(await shot(`move-${best[0] + 1}-${best[1] + 1}-t${String(t).replace('.', '')}`));
+    }
+    await js('__3deck.release()');
+    film = best;
+  }
+
+  // visual checks (3D only; each is cheap: small canvases, no page loads)
+  if (!shotsOnly) await visual(meta, film);
+
+  // fallback: no WebGL
+  if (!shotsOnly) {
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(t) ? null : g.call(this, t, ...a); }; })()` });
+    errors.length = 0;
+    await open(built);
+    await js('deck.go(1)'); await sleep(900);
+    const fb = await js(`({ no3d: document.documentElement.classList.contains('no3d'), idx: deck.index(), active: document.querySelectorAll('#stage > .slide.active').length })`);
+    shots.push(await shot('fallback'));
+    check('fallback', fb.no3d && fb.idx === 1 && fb.active === 1 && !errors.length, JSON.stringify(fb) + (errors.length ? ' errors: ' + errors[0] : ''));
+  }
+
+  watch = false;
+  check('single', !external.size, external.size ? 'the file loads: ' + [...external].slice(0, 4).join(' ') : 'one file, no other requests');
+
+  // contact sheet, drawn by the browser itself
+  await send('Page.navigate', { url: 'about:blank' }); await sleep(200);
+  const imgs = shots.map(f => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'));
+  const labels = shots.map(f => path.basename(f, '.png'));
+  const sheet = await js(`(async () => {
+    const imgs = ${JSON.stringify(imgs)}, labels = ${JSON.stringify(labels)};
+    const cols = 3, w = 480, h = 270, c = document.createElement('canvas');
+    c.width = cols * w; c.height = Math.ceil(imgs.length / cols) * h;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    for (let k = 0; k < imgs.length; k++) {
+      const im = new Image(); im.src = imgs[k]; await im.decode();
+      const x = (k % cols) * w, y = Math.floor(k / cols) * h;
+      g.drawImage(im, x, y, w, h);
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x, y, 190, 22);
+      g.fillStyle = '#fff'; g.font = '13px system-ui'; g.fillText(labels[k], x + 6, y + 15);
+    }
+    return c.toDataURL('image/png').split(',')[1];
+  })()`);
+  fs.writeFileSync(path.join(out, 'sheet.png'), Buffer.from(sheet, 'base64'));
+  console.log(`sheet     ${path.join(out, 'sheet.png')}`);
+} catch (e) {
+  if (!(e && e.message === '__only')) check('run', false, String(e && e.stack || e));
+} finally {
+  if (notes.size) { console.log('\nengine notes (not failures; worth fixing):'); for (const n of notes) console.log('  ' + n); }
+  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ built, source, results, notes: [...notes] }, null, 2));
+  ws.close(); cleanup();
+}
+process.exit(results.some(r => !r.ok) ? 1 : 0);

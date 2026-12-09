@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小岛的能源 从哪里来</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #EEF5FC; --mute: rgba(214, 230, 246, .72); --line: rgba(170, 210, 250, .22); --acc: #4FD8FF; --acc2: #3BE0A0; }
+  body { margin: 0; background: #04060A; color: var(--ink); font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 40px; line-height: 1.25; margin: 0 0 30px; font-weight: 650; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(6, 12, 20, .62); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .card { padding: 22px 24px; }
+  .card h3 { font-size: 22px; margin: 0 0 10px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .cols { display: grid; gap: 18px; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c3x2 { grid-template-columns: repeat(3, 1fr); }
+  .narrow { width: 640px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 76px; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+  .cover .lead, .end .lead { text-shadow: 0 1px 12px rgba(0, 0, 0, .7); }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .checks { list-style: none; margin: 0; padding: 8px 22px; }
+  .checks li { padding: 11px 0 11px 30px; position: relative; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 19px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .scene b { display: block; font-size: 20px; margin-bottom: 6px; }
+  .scene { padding: 18px 20px; font-size: 15px; line-height: 1.55; color: var(--mute); }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .92em; color: var(--acc); }
+  .w8 { width: 800px; }
+  .flow { display: grid; grid-template-columns: 1fr 28px 1fr 28px 1fr; align-items: stretch; }
+  .flow .ar { align-self: center; text-align: center; color: var(--acc); font-size: 26px; }
+  .quote { padding: 26px 30px; font-size: 30px; line-height: 1.5; font-weight: 600; }
+  .note { margin-top: 18px; padding: 16px 22px; font-size: 18px; line-height: 1.6; color: var(--mute); }
+  .col h3 { font-size: 21px; margin: 0 0 12px; color: var(--acc); }
+  .col ul { margin: 0; padding-left: 20px; font-size: 18px; line-height: 1.75; color: var(--mute); }
+  /* words in the world: callout pages hand their cards to the objects, so the grouping panels and arrows step aside */
+  html.d3 .slide:has(.d3-call) .glass:not(.d3-call) { background: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html.d3 .slide:has(.d3-call) .ar { visibility: hidden; }
+  html.d3 .slide:has(.d3-call) :is(.steps, .checks):not(.d3-call) { padding: 0; display: contents; }
+  html.d3 .d3-call.card, html.d3 li.d3-call, html.d3 .quote.d3-call, html.d3 .note.d3-call { background: rgba(6, 12, 20, .72); border: 1px solid rgba(242, 178, 122, .45); border-radius: 10px; }
+  html.d3 li.d3-call { padding: 10px 14px; font-size: 17px; max-width: 300px; }
+  html.d3 li.d3-call::before { display: none; }
+  html.d3 li.d3-call span { display: block; margin-left: 0; font-size: 15px; }
+  html.d3 .d3-call.quote, html.d3 .d3-call.note { width: auto; max-width: 320px; font-size: 18px; padding: 12px 16px; margin: 0; }
+  html.d3 .d3-call.card { max-width: 280px; padding: 12px 16px; }
+  html.d3 .d3-call.card p, html.d3 .d3-call.col ul { font-size: 15px; line-height: 1.45; }
+  html.d3 .d3-call.card h3 { font-size: 18px; margin-bottom: 6px; }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <section class="slide cover" data-name="封面" data-lean>
+    <p class="kicker">给好奇的孩子和一家人</p>
+    <h1>小岛的能源<br>从哪里来</h1>
+    <p class="lead narrow">一座小岛，怎样自己发电？风、太阳、海，还有夜里的办法。</p>
+  </section>
+  <section class="slide" data-chapter="风">
+    <h2>风一吹，风车就能发电</h2>
+<div class="glass card" data-at="rotor"><h3>风推叶片</h3><p>风吹过来，推着长长的叶片转起来。</p></div>
+<div class="glass card" data-step="1" data-at="nacelle"><h3>转动发电</h3><p>叶片带着里面的发电机一起转，电就产生了。</p></div>
+<div class="glass card" data-step="2" data-at="wires"><h3>电送到家</h3><p>电线把电送到小岛上的每一户人家。</p></div>
+    <div class="foot">01 风</div>
+  </section>
+  <section class="slide" data-chapter="风">
+<div data-on="turbine" data-skin="plaque"><h2>海岛上风多，但风也有脾气</h2>
+<div class="cols c2 w8"><div class="glass card col"><h3>风的好处</h3><ul><li>海边常有风，风车转得多</li><li>风不用花钱，也不会用完</li><li>发电时不冒烟</li></ul></div><div class="glass card col" data-step="1"><h3>要留意的事</h3><ul><li>风停了，就发不出电</li><li>叶片很大，要离房子远一点</li><li>风太大时，要让叶片停下来</li></ul></div></div></div>
+    <div class="foot">01 风</div>
+  </section>
+  <section class="slide" data-chapter="太阳">
+    <h2>阳光照在太阳能板上，就能变成电</h2>
+<div class="glass card" data-at="sunlight"><h3>阳光照下来</h3><p>白天</p></div>
+<div class="glass card" data-step="1" data-at="panel"><h3>太阳能板接住阳光</h3><p>板子里的材料会产生电</p></div>
+<div class="glass card" data-step="2" data-at="cable"><h3>电流进电线</h3><p>送到家里和电池</p></div>
+<div class="glass card" data-step="3" data-at="inverter"><h3>阴天也有一点</h3><p>但会少一些</p></div>
+    <div class="foot">02 太阳</div>
+  </section>
+  <section class="slide" data-chapter="太阳">
+    <h2>太阳能板和植物，都在用阳光</h2>
+<div class="glass card" data-at="panels"><h3>太阳能板</h3><ul><li>把阳光变成电</li><li>不需要水和土</li><li>夜里不工作</li></ul></div>
+<div class="glass card" data-step="1" data-at="plants"><h3>植物</h3><ul><li>用阳光、水和空气养活自己</li><li>长出叶子、花和果实</li><li>也能给小岛遮阴</li></ul></div>
+    <div class="foot">02 太阳</div>
+  </section>
+  <section class="slide" data-chapter="海">
+<div data-on="notice" data-skin="board"><h2>海浪和潮水，也有很大的力气</h2>
+<div class="cols c3 w8"><div class="glass card"><h3>海浪</h3><p>浪一上一下，可以推动装置，带着发电机转。</p></div><div class="glass card" data-step="1"><h3>潮水</h3><p>月亮的吸引力让海水每天涨落，涨落的水流可以推动水轮。</p></div><div class="glass card" data-step="2"><h3>很可靠</h3><p>潮水涨落的时间可以提前算好，不像风那样说停就停。</p></div></div></div>
+    <div class="foot">03 海</div>
+  </section>
+  <section class="slide" data-chapter="夜里怎么办">
+    <h2>太阳落了，风也停了，灯还要亮</h2>
+<div class="glass quote w8" data-at="lantern">办法是：白天多发的电，先存起来，晚上再用。</div>
+<div class="glass note w8" data-at="tank">就像把水装进水壶，口渴的时候再倒出来。</div>
+    <div class="foot">04 夜里怎么办</div>
+  </section>
+  <section class="slide" data-chapter="夜里怎么办">
+    <h2>存电有几种办法</h2>
+<div class="glass card" data-at="battery"><h3>电池</h3><p>把电变成化学能存在电池里，要用时再变回电。</p></div>
+<div class="glass card" data-step="1" data-at="tank"><h3>把水抽高</h3><p>电多时把水抽到高处，需要时让水流下来发电。</p></div>
+<div class="glass card" data-step="2" data-at="generator"><h3>备用发电机</h3><p>最后的办法，只在电不够时才开。</p></div>
+    <div class="foot">04 夜里怎么办</div>
+  </section>
+  <section class="slide" data-chapter="省着用">
+    <h2>最划算的电，是不用的电</h2>
+<div class="glass note" data-at="room">离开房间，随手关灯</div>
+<div class="glass note" data-at="lamp">用更省电的灯和电器</div>
+<div class="glass note" data-step="2" data-at="walls">房子保暖，少开暖气和空调</div>
+<div class="glass note" data-step="3" data-at="washing">晴天把衣服晾在外面，不用烘干机</div>
+<div class="glass note" data-step="4" data-at="jobs">把用电的活儿安排在白天</div>
+    <div class="foot">05 省着用</div>
+  </section>
+  <section class="slide end" data-name="结尾">
+    <h1>风、太阳、海，<br>加上一块电池</h1>
+    <p class="lead narrow">再学会省着用，一座小岛就能自己照亮自己。</p>
+  </section>
+
+</div>
+</body>
+</html>

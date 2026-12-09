@@ -1,0 +1,177 @@
+{
+  "text": "world",
+  "look": {
+    "bg": "#0A0B0D",
+    "accent": "#F2B56B",
+    "accent2": "#7CC4F0",
+    "dim": "#9AA3AD",
+    "fog": 0.012
+  },
+  "variants": [
+    {
+      "name": "zh",
+      "source": "deck.zh.html",
+      "scene": "space",
+      "out": "build/zh.html",
+      "zones": [
+        {
+          "label": "准备",
+          "chapters": [
+            "准备"
+          ]
+        },
+        {
+          "label": "先还原事实",
+          "chapters": [
+            "先还原事实"
+          ]
+        },
+        {
+          "label": "找原因",
+          "chapters": [
+            "找原因"
+          ]
+        },
+        {
+          "label": "定行动",
+          "chapters": [
+            "定行动"
+          ]
+        },
+        {
+          "label": "跟进",
+          "chapters": [
+            "跟进"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "en",
+      "source": "deck.en.html",
+      "scene": "space",
+      "out": "build/en.html",
+      "zones": [
+        {
+          "label": "Prepare",
+          "chapters": [
+            "Prepare"
+          ]
+        },
+        {
+          "label": "Facts first",
+          "chapters": [
+            "Facts first"
+          ]
+        },
+        {
+          "label": "Find the causes",
+          "chapters": [
+            "Find the causes"
+          ]
+        },
+        {
+          "label": "Decide actions",
+          "chapters": [
+            "Decide actions"
+          ]
+        },
+        {
+          "label": "Follow up",
+          "chapters": [
+            "Follow up"
+          ]
+        }
+      ]
+    }
+  ],
+  "space": {
+    "room": "meeting",
+    "light": "night",
+    "stations": [
+      {
+        "items": [
+          {
+            "type": "display",
+            "name": "rules"
+          },
+          {
+            "type": "table",
+            "name": "prep",
+            "seats": 10,
+            "people": 4,
+            "props": [
+              "pad",
+              "laptop",
+              "cup"
+            ]
+          }
+        ]
+      },
+      {
+        "items": [
+          {
+            "type": "floor",
+            "name": "timeline",
+            "w": 3.8
+          },
+          {
+            "type": "board",
+            "name": "facts",
+            "stand": true
+          }
+        ]
+      },
+      {
+        "items": [
+          {
+            "type": "notes",
+            "name": "wall",
+            "groups": [
+              "whys",
+              "stop",
+              "trigger",
+              "amplify",
+              "gap"
+            ]
+          }
+        ]
+      },
+      {
+        "items": [
+          {
+            "type": "board",
+            "name": "actions",
+            "glass": true,
+            "w": 2.6
+          },
+          {
+            "type": "shelf",
+            "name": "books"
+          }
+        ]
+      },
+      {
+        "items": [
+          {
+            "type": "kanban",
+            "name": "tasks",
+            "columns": [
+              "todo",
+              "doing",
+              "done"
+            ]
+          },
+          {
+            "type": "clock",
+            "name": "weekly"
+          },
+          {
+            "type": "poster",
+            "name": "record"
+          }
+        ]
+      }
+    ]
+  }
+}

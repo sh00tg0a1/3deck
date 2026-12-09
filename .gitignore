@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+3deck-verify/
+*.bak-*.html
+demo/*/build/
+_site/

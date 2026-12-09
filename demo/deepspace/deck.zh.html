@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>走出地球：深空探测简史</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #EEF5FC; --mute: rgba(214, 230, 246, .72); --line: rgba(170, 210, 250, .22); --acc: #4FD8FF; --acc2: #3BE0A0; }
+  body { margin: 0; background: #04060A; color: var(--ink); font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 40px; line-height: 1.25; margin: 0 0 30px; font-weight: 650; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(6, 12, 20, .62); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .card { padding: 22px 24px; }
+  .card h3 { font-size: 22px; margin: 0 0 10px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .cols { display: grid; gap: 18px; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c3x2 { grid-template-columns: repeat(3, 1fr); }
+  .narrow { width: 640px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 76px; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+  .cover .lead, .end .lead { text-shadow: 0 1px 12px rgba(0, 0, 0, .7); }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .checks { list-style: none; margin: 0; padding: 8px 22px; }
+  .checks li { padding: 11px 0 11px 30px; position: relative; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 19px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .scene b { display: block; font-size: 20px; margin-bottom: 6px; }
+  .scene { padding: 18px 20px; font-size: 15px; line-height: 1.55; color: var(--mute); }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .92em; color: var(--acc); }
+
+  .stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .stat .glass { padding: 22px 24px; }
+  .stat .n { font-size: 46px; font-weight: 700; color: var(--acc); line-height: 1.1; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+  .stat p { font-size: 17px; line-height: 1.55; color: var(--mute); }
+  .tl { list-style: none; margin: 0; padding: 6px 26px; }
+  .tl li { display: grid; grid-template-columns: 96px 1fr; gap: 18px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 19px; line-height: 1.5; }
+  .tl li:last-child { border-bottom: 0; }
+  .tl b { color: var(--acc); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .quote { padding: 28px 32px; font-size: 26px; line-height: 1.6; }
+  .quote small { display: block; margin-top: 14px; font-size: 16px; color: var(--mute); }
+  /* pinned pages: each card is a direct child of the slide so the 3D version can pin it to an object; flat, they stack */
+  .slide { counter-reset: s; }
+  .slide > [data-at] { width: 700px; margin-bottom: 10px; }
+  .slide > .stp, .slide > .tlrow { padding: 12px 22px; font-size: 19px; line-height: 1.45; }
+  .slide > .stp { counter-increment: s; display: flex; gap: 16px; align-items: baseline; font-size: 20px; }
+  .slide > .stp::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .slide > .stp span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .slide > .tlrow { display: grid; grid-template-columns: 96px 1fr; gap: 18px; }
+  .slide > .tlrow b { color: var(--acc); font-weight: 600; }
+  .slide > .stc { padding: 14px 24px; }
+  .slide > .stc .n { font-size: 36px; font-weight: 700; color: var(--acc); line-height: 1.1; margin-bottom: 4px; }
+  .slide > .stc p { font-size: 17px; line-height: 1.5; color: var(--mute); }
+  .slide > .card { padding: 14px 22px; }
+  .slide > .quote { padding: 18px 26px; font-size: 20px; line-height: 1.5; }
+  .slide > .quote small { display: block; font-size: 16px; color: var(--mute); }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide cover" data-name="封面" data-lean>
+    <p class="kicker">深空探测简史</p>
+    <h1>走出地球</h1>
+    <p class="lead narrow">从最近的月球，到离家最远的探测器。一路向外，看人类的探测走到了哪里。</p>
+    <p style="margin-top:26px"><span class="tag">月球</span><span class="tag">火星</span><span class="tag">小天体</span><span class="tag">外行星</span><span class="tag">星际空间</span></p>
+  </section>
+
+  <section class="slide" data-chapter="月球">
+    <h2>月球是第一站，也是唯一有人到过的天体</h2>
+      <div class="glass card" data-at="moon.lander" data-side="down"><h3>先是无人探测器</h3><p>20 世纪 50 年代末起，苏联和美国的探测器先飞掠、再撞击、再软着陆，拍下了第一批近距离照片。</p></div>
+      <div class="glass card" data-at="moon.site" data-step="1"><h3>1969 年载人登陆</h3><p>美国阿波罗 11 号的宇航员踏上月面。此后共有 12 人在月球上行走。</p></div>
+      <div class="glass card" data-at="moon.sample" data-step="2"><h3>带回了样本</h3><p>阿波罗任务带回数百公斤月岩，至今仍在被研究。</p></div>
+    <div class="foot">01 月球</div>
+  </section>
+
+  <section class="slide" data-chapter="月球">
+    <h2>今天又回到月球，这次是去建立长期存在</h2>
+      <div class="glass card" data-at="moon.lander"><h3>无人探测重新活跃</h3><p>中国的嫦娥系列实现了月球背面软着陆和月壤采样返回；印度、日本等也已有月面着陆的成果。</p></div>
+      <div class="glass card" data-at="moon.outpost"><h3>载人计划重启</h3><p>美国的阿尔忒弥斯计划准备把人再送回月球，并以月球为跳板，为后续更远的任务练手。</p></div>
+    <div class="foot">01 月球</div>
+  </section>
+
+  <section class="slide" data-chapter="火星">
+    <h2>火星上已经有了一支“机器人车队”</h2>
+      <div class="glass stp" data-at="mars.orbiter">轨道器先绕着看，画出全球地图<span>环绕探测</span></div>
+      <div class="glass stp" data-at="mars.rover" data-step="1">着陆器和火星车到地面上走动、钻取<span>就地探测</span></div>
+      <div class="glass stp" data-at="mars.rover.arm" data-step="2">美国的“毅力号”把岩芯样本封存起来<span>为带回做准备</span></div>
+      <div class="glass stp" data-at="mars.site" data-step="3">中国的“祝融号”在 2021 年随天问一号登陆<span>中国首次火星着陆</span></div>
+    <div class="foot">02 火星</div>
+  </section>
+
+  <section class="slide" data-chapter="火星">
+    <h2>火星探测要回答的，是它曾经是什么样</h2>
+      <div class="glass card" data-at="mars.channel"><h3>水留下过痕迹</h3><p>干涸的河道、湖床和含水矿物说明，火星早期的地表曾有液态水。</p></div>
+      <div class="glass card" data-at="mars.rover"><h3>下一步是把样本带回来</h3><p>NASA 与 ESA 的联合设想，是把毅力号封存的样本送回地球，用实验室设备做地面上才能做的分析。</p></div>
+    <div class="foot">02 火星</div>
+  </section>
+
+  <section class="slide" data-chapter="小行星与彗星">
+    <h2>小天体保存着太阳系早期的原料，已经有样本回家</h2>
+      <div class="glass card" data-at="asteroid.sampler"><h3>隼鸟号与隼鸟 2 号</h3><p>日本 JAXA 的探测器先后从小行星糸川和龙宫取回样本。</p></div>
+      <div class="glass card" data-at="asteroid.arm" data-step="1"><h3>OSIRIS-REx</h3><p>NASA 的探测器从小行星贝努取样，样本舱已返回地球。</p></div>
+      <div class="glass card" data-at="asteroid.orbiter" data-step="2"><h3>罗塞塔号</h3><p>ESA 的探测器围绕一颗彗星飞行两年，并放下了着陆器。</p></div>
+    <div class="foot">03 小行星与彗星</div>
+  </section>
+
+  <section class="slide" data-chapter="外行星">
+    <h2>去外行星要飞很多年，所以一次飞行要做很多事</h2>
+      <div class="glass tlrow" data-at="probe.dish"><b>旅行者</b>两艘探测器借行星引力一路加速，依次飞掠木星、土星，旅行者 2 号还飞掠了天王星和海王星。</div>
+      <div class="glass tlrow" data-at="planet"><b>伽利略</b>成为第一个环绕木星的探测器，研究这颗行星及其卫星。</div>
+      <div class="glass tlrow" data-at="planet.rings"><b>卡西尼</b>在土星轨道上工作多年，并向土卫六投放了欧洲的惠更斯着陆器。</div>
+      <div class="glass tlrow" data-at="probe.orbiter"><b>朱诺</b>从木星两极上空飞过，近距离测量它的大气和磁场。</div>
+    <div class="foot">04 外行星</div>
+  </section>
+
+  <section class="slide" data-chapter="星际空间">
+    <h2>旅行者 1 号在 2012 年飞出了日球层</h2>
+      <div class="glass stc" data-at="probe.voyager"><div class="n">1977</div><p>旅行者 1 号和 2 号相继发射</p></div>
+      <div class="glass stc" data-at="probe.voyager.dish" data-step="1"><div class="n">2012</div><p>旅行者 1 号进入星际空间</p></div>
+      <div class="glass stc" data-at="probe.voyager2" data-step="2"><div class="n">2018</div><p>旅行者 2 号随后也进入星际空间</p></div>
+    <div class="foot">05 星际空间</div>
+  </section>
+
+  <section class="slide" data-chapter="星际空间">
+    <h2>旅行者 1 号离家最远，两艘都还在发回数据</h2>
+    <div class="glass quote" data-at="probe.voyager.power">每个信号都要走很长时间才能到达地球。探测器靠核电池供电，功率逐年下降，仪器只能一台台关闭。</div>
+    <div class="glass quote" data-at="probe.voyager.record"><small>两艘旅行者号还各带着一张镀金唱片，记录了地球的声音和图像。</small></div>
+    <div class="foot">05 星际空间</div>
+  </section>
+
+  <section class="slide end" data-name="结尾" data-lean>
+    <h1>下一程更远</h1>
+    <p class="lead narrow">载人登月、火星样本、小天体采样、外行星轨道器。每一步，都是把探测器送到更远的地方。</p>
+  </section>
+
+</div>
+</body>
+</html>

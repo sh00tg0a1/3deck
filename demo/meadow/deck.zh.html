@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>花与传粉者</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #EEF5FC; --mute: rgba(214, 230, 246, .72); --line: rgba(170, 210, 250, .22); --acc: #4FD8FF; --acc2: #3BE0A0; }
+  body { margin: 0; background: #04060A; color: var(--ink); font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 40px; line-height: 1.25; margin: 0 0 30px; font-weight: 650; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(6, 12, 20, .62); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .card { padding: 22px 24px; }
+  .card h3 { font-size: 22px; margin: 0 0 10px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .cols { display: grid; gap: 18px; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c3x2 { grid-template-columns: repeat(3, 1fr); }
+  .narrow { width: 640px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 76px; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+  .cover .lead, .end .lead { text-shadow: 0 1px 12px rgba(0, 0, 0, .7); }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .checks { list-style: none; margin: 0; padding: 8px 22px; }
+  .checks li { padding: 11px 0 11px 30px; position: relative; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 19px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .scene b { display: block; font-size: 20px; margin-bottom: 6px; }
+  .scene { padding: 18px 20px; font-size: 15px; line-height: 1.55; color: var(--mute); }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .92em; color: var(--acc); }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+  /* meadow theme */
+  :root { --acc: #F0C987; --acc2: #A9C28F; }
+  .w8 { width: 800px; }
+  .quote { padding: 26px 32px; font-size: 28px; line-height: 1.55; border-left: 3px solid var(--acc); }
+  .quote small { display: block; margin-top: 12px; font-size: 16px; color: var(--mute); }
+  .pair { padding: 20px 24px; }
+  .pair h3 { font-size: 20px; margin: 0 0 6px; color: var(--acc); }
+  .pair p { font-size: 17px; line-height: 1.55; color: var(--mute); }
+  .stack { display: grid; gap: 12px; }
+  /* callout pages: the cards are direct children of the section (data-at), laid out as a grid in the flat deck */
+  html:not(.d3) .slide.cg { display: grid; grid-template-columns: repeat(2, 390px); gap: 18px; align-content: start; justify-content: start; }
+  html:not(.d3) .slide.cg1 { grid-template-columns: 800px; gap: 12px; }
+  html:not(.d3) .slide.cg > h2 { grid-column: 1 / -1; }
+  .slide.cg .glass { width: 330px; box-sizing: border-box; }
+  .slide.cg1 .glass { width: 420px; }
+  /* on a trail panel (data-on): the title and the cards sit together on the board */
+  .pnl h2 { margin: 0 0 16px; font-size: 40px; max-width: none; }
+  .pnl .w8, .pnl .steps, .pnl .checks { width: auto !important; }
+  .pnl .cols { gap: 14px; }
+  .pnl .card { padding: 16px 18px; }
+  .pnl .card h3 { font-size: 24px; margin-bottom: 8px; }
+  .pnl .card p, .pnl .pair p { font-size: 19px; line-height: 1.5; }
+  .pnl .pair { padding: 14px 18px; }
+  .pnl .pair h3 { font-size: 22px; }
+  .pnl .steps li { font-size: 22px; } .pnl .steps li span { font-size: 18px; }
+  .pnl .stack { gap: 10px; }
+  .pnl .steps li { padding: 11px 20px; }
+  .pnl .checks { padding: 4px 20px; }
+  .pnl .checks li { padding: 10px 0 10px 30px; font-size: 21px; }
+  .pnl .checks li::before { top: 17px; }
+  html.d3 .steps.d3-skin-paper li { border-bottom-color: rgba(60, 40, 10, .22); }
+  html.d3 .steps.d3-skin-paper li::before { color: #8a5a1e; }
+  html.d3 .steps.d3-skin-paper li span { color: #5a4a36 !important; }
+  html.d3 .checks.d3-skin-paper li { border-bottom-color: rgba(60, 40, 10, .22); }
+  html.d3 .checks.d3-skin-paper li::before { border-color: #3d6a2c; }
+  html.d3 .d3-skin-paper .card, html.d3 .d3-skin-paper .pair { border-left: 3px solid rgba(138, 90, 30, .5) !important; border-radius: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide cover" data-name="封面" data-lean>
+    <p class="kicker">花与传粉者</p>
+    <h1>一朵花，<br>在等谁来</h1>
+    <p class="lead narrow">沿着草地上的小路走一遍：花为什么招待访客，来的都是谁，它们遇到了什么麻烦，我们能留下什么。</p>
+  </section>
+
+  <section class="slide" data-chapter="花为什么要招待访客">
+    <div class="pnl" data-on="panel.why" data-skin="paper" style="position:absolute; left:72px; top:70px; width:760px">
+      <h2>花不能自己走路，所以要请别人帮忙</h2>
+    <div class="cols c3 w8">
+      <div class="glass card"><h3>花粉要换花</h3><p>多数植物需要把花粉送到同种的另一朵花上，才能结出种子和果实。</p></div>
+      <div class="glass card"><h3>植物不能移动</h3><p>它们没法自己去找，只能借风、水，或者借动物搬运。</p></div>
+      <div class="glass card"><h3>动物拿到报酬</h3><p>花蜜和花粉是食物。访客吃饱了，身上沾的花粉也被带走了。</p></div>
+    </div>
+    </div>
+    <div class="foot">01 花为什么要招待访客</div>
+  </section>
+
+  <section class="slide" data-chapter="花为什么要招待访客">
+    <div class="pnl" data-on="panel.visit" data-skin="paper" style="position:absolute; left:72px; top:70px; width:760px">
+      <h2>一次拜访，就是一次交换</h2>
+    <ol class="steps glass" style="width:760px">
+      <li>访客被颜色和气味吸引，落在花上</li>
+      <li data-step="1">它取食花蜜，身体蹭上花粉</li>
+      <li data-step="2">飞到下一朵同种的花，花粉落在柱头上</li>
+      <li data-step="3">花粉萌发，花开始结种子<span>传粉完成</span></li>
+    </ol>
+    </div>
+    <div class="foot">01 花为什么要招待访客</div>
+  </section>
+
+  <section class="slide cg" data-chapter="访客们">
+    <h2>白天来的，大多是昆虫</h2>
+    <div data-at="meadow.bee" class="glass card"><h3>蜜蜂</h3><p>身上有绒毛，容易沾花粉，还会把花粉梳到腿上带回巢。野生蜂的种类很多，不只是养的蜜蜂。</p></div>
+    <div data-at="meadow.hoverfly" class="glass card"><h3>食蚜蝇</h3><p>外形像小蜂，其实不蜇人。成虫吃花蜜和花粉，常悬停在花前。</p></div>
+    <div data-at="meadow.butterfly" class="glass card"><h3>蝴蝶</h3><p>用长长的口器吸蜜，喜欢能落脚的、花开得平展的花。</p></div>
+    <div data-at="meadow.beetle" class="glass card"><h3>甲虫</h3><p>是最早的访花者之一，常在大而开敞的花里爬来爬去，边吃边沾花粉。</p></div>
+    <div class="foot">02 访客们</div>
+  </section>
+
+  <section class="slide" data-chapter="访客们">
+    <div class="pnl" data-on="panel.night" data-skin="paper" style="position:absolute; left:72px; top:70px; width:760px">
+      <h2>天黑以后，还有别的访客</h2>
+    <div class="cols c3 w8">
+      <div class="glass card"><h3>蛾</h3><p>夜里活动。它们常去颜色浅、气味浓的花，这样的花在暗处更容易被找到。</p></div>
+      <div class="glass card"><h3>鸟</h3><p>有些地区的鸟，比如蜂鸟和太阳鸟，会吸花蜜。它们爱去红色的管状花。</p></div>
+      <div class="glass card"><h3>蝙蝠</h3><p>在热带和一些干旱地区，蝙蝠会拜访夜里开的大花，靠气味找到它们。</p></div>
+    </div>
+    </div>
+    <div class="foot">02 访客们</div>
+  </section>
+
+  <section class="slide" data-chapter="花的信号">
+    <div class="pnl" data-on="panel.signals" data-skin="paper" style="position:absolute; left:72px; top:70px; width:760px">
+      <h2>花用五种办法告诉访客“这里有吃的”</h2>
+    <ol class="steps glass" style="width:760px">
+      <li>颜色<span>昆虫看到的颜色和我们不同</span></li>
+      <li data-step="1">紫外花纹<span>蜜蜂能看见紫外线，花瓣上有我们看不到的图案</span></li>
+      <li data-step="2">气味<span>夜里开的花尤其靠气味</span></li>
+      <li data-step="3">形状<span>决定谁能钻进去</span></li>
+      <li data-step="4">花蜜<span>真正的报酬</span></li>
+    </ol>
+    </div>
+    <div class="foot">03 花的信号</div>
+  </section>
+
+  <section class="slide cg1" data-chapter="花的信号">
+    <h2>花的形状，是为某一类访客量身做的</h2>
+    <div data-at="meadow.flower.dish" class="glass pair"><h3>平展的花盘</h3><p>像菊花那样，谁都能落脚。甲虫、苍蝇、蜂和蝴蝶都来。</p></div>
+    <div data-at="meadow.flower.tube" class="glass pair"><h3>细长的管状花</h3><p>花蜜藏在深处，只有口器长的蝴蝶、蛾和鸟够得着。</p></div>
+    <div data-at="meadow.flower.door" class="glass pair"><h3>有“门”的花</h3><p>花瓣闭合，要有一定的力气和体型才能挤进去，常见的是熊蜂。</p></div>
+    <div class="foot">03 花的信号</div>
+  </section>
+
+  <section class="slide" data-chapter="它们遇到的麻烦">
+    <div class="pnl" data-on="panel.trouble" data-skin="paper" style="position:absolute; left:72px; top:70px; width:760px">
+      <h2>传粉者正在失去它们的家</h2>
+    <div class="cols c3 w8">
+      <div class="glass card"><h3>栖息地减少</h3><p>草地变成农田、道路和整齐的草坪，花少了，筑巢的地方也少了。</p></div>
+      <div class="glass card"><h3>农药</h3><p>杀虫剂不分害虫和益虫。即使不直接杀死，也会伤害它们的觅食和繁殖。</p></div>
+      <div class="glass card"><h3>气候变化</h3><p>花开得更早或更晚，而昆虫出现的时间不一定跟着变，两边可能错过。</p></div>
+    </div>
+    </div>
+    <div class="foot">04 它们遇到的麻烦</div>
+  </section>
+
+  <section class="slide" data-chapter="留一片草地">
+    <div class="pnl" data-on="panel.meadow" data-skin="paper" style="position:absolute; left:72px; top:70px; width:760px">
+      <h2>小事就够：给它们留一片草地</h2>
+    <ul class="checks glass" style="width:760px">
+      <li>种本地的野花和草，它们和本地昆虫是一起长大的</li>
+      <li data-step="1">少修剪，让花开完、结完种子再割</li>
+      <li data-step="2">不用杀虫剂，需要时先想别的办法</li>
+      <li data-step="3">留一角不去管：枯草、落叶和裸露的土是很多蜂的家</li>
+      <li data-step="4">放一碟浅水，里面放几块石头</li>
+    </ul>
+    </div>
+    <div class="foot">05 留一片草地</div>
+  </section>
+
+  <section class="slide end" data-name="结尾">
+    <h1>下次路过草地，<br>停一会儿</h1>
+    <p class="lead narrow">看看花上有谁。它们每一次落脚，都是一次传粉。</p>
+  </section>
+
+</div>
+</body>
+</html>

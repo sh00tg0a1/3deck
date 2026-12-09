@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据平台是怎么一层层搭起来的</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #EEF5FC; --mute: rgba(214, 230, 246, .72); --line: rgba(170, 210, 250, .22); --acc: #4FD8FF; --acc2: #3BE0A0; }
+  body { margin: 0; background: #04060A; color: var(--ink); font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 40px; line-height: 1.25; margin: 0 0 30px; font-weight: 650; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(6, 12, 20, .62); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .card { padding: 22px 24px; }
+  .card h3 { font-size: 22px; margin: 0 0 10px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .cols { display: grid; gap: 18px; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c3x2 { grid-template-columns: repeat(3, 1fr); }
+  .narrow { width: 640px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 76px; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+  .cover .lead, .end .lead { text-shadow: 0 1px 12px rgba(0, 0, 0, .7); }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 16px; margin-left: auto; }
+  .checks { list-style: none; margin: 0; padding: 8px 22px; }
+  .checks li { padding: 11px 0 11px 30px; position: relative; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 19px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .scene b { display: block; font-size: 20px; margin-bottom: 6px; }
+  .scene { padding: 18px 20px; font-size: 15px; line-height: 1.55; color: var(--mute); }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .92em; color: var(--acc); }
+  .stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .stat .glass { padding: 22px 24px; }
+  .stat .n { font-size: 44px; font-weight: 700; color: var(--acc); line-height: 1.1; margin-bottom: 8px; }
+  .stat p { font-size: 16px; line-height: 1.55; color: var(--mute); }
+  .stat h3 { font-size: 19px; margin: 0 0 8px; }
+  .quote { padding: 26px 30px; font-size: 26px; line-height: 1.5; border-left: 3px solid var(--acc); }
+  .note { margin-top: 16px; padding: 16px 22px; font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .flow { display: flex; align-items: stretch; gap: 10px; }
+  .flow .glass { flex: 1; padding: 16px 16px; font-size: 16px; line-height: 1.5; color: var(--mute); }
+  .flow .glass b { display: block; color: var(--ink); font-size: 19px; margin-bottom: 6px; }
+  .flow .arr { align-self: center; color: var(--acc); font-size: 22px; }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide cover" data-name="封面">
+    <p class="kicker">数据平台入门</p>
+    <h1>数据平台，<br>是怎么一层层搭起来的</h1>
+    <p class="lead narrow">从存储到智能，一共五层。每一层都站在下面一层上。</p>
+  </section>
+
+  <section class="slide" data-chapter="存储">
+    <h2>存储是地基：数据先要被可靠地放下</h2>
+    <div class="glass card" data-at="storage.file" style="width:270px"><h3>文件与对象存储</h3><p>便宜、容量大，适合原始数据和日志。读写靠路径，没有表的概念。</p></div>
+    <div class="glass card" data-at="storage.tables" style="width:270px"><h3>表与数据库</h3><p>有字段、类型和索引，适合按条件查询和更新。</p></div>
+    <div class="glass card" data-at="storage.formats" data-side="left" style="width:270px"><h3>文件格式</h3><p>列式格式读得快、压得小；行式格式写得快。选错格式，后面每一层都会变慢。</p></div>
+    <div class="foot">01 存储</div>
+  </section>
+
+  <section class="slide" data-chapter="存储">
+    <div data-on="storage.console">
+      <h2>存储这一层坏了，上面的结果都不可信</h2>
+      <ol class="steps glass">
+        <li>数据不丢<span>多副本或纠删码</span></li>
+        <li>数据不坏<span>校验和，写入可验证</span></li>
+        <li data-step="1">写入不半截<span>事务或原子提交</span></li>
+        <li data-step="2">读得出来<span>格式和结构有约定</span></li>
+      </ol>
+    </div>
+    <div class="foot">02 存储</div>
+  </section>
+
+  <section class="slide" data-chapter="计算">
+    <h2>计算把原始数据加工成可用的数据</h2>
+    <div class="glass card" data-at="compute.batch" style="width:300px"><h3>批处理</h3><p>按小时或按天，一次处理一大批数据。吞吐高，成本低，结果有延迟。适合报表和历史回算。</p></div>
+    <div class="glass card" data-at="compute.stream" style="width:300px"><h3>流处理</h3><p>数据一到就处理，延迟以秒计。适合监控、风控和实时告警。要处理乱序和重复。</p></div>
+    <p class="note glass" data-at="compute.rack" style="width:360px">两种方式并不互斥。多数平台两种都有，关键是同一份逻辑别写两遍、结果别对不上。</p>
+    <div class="foot">03 计算</div>
+  </section>
+
+  <section class="slide" data-chapter="计算">
+    <div data-on="compute.console">
+      <h2>调度决定任务按什么顺序、在什么时候跑</h2>
+      <div class="flow">
+        <div class="glass"><b>抽取</b>从业务系统取数</div><div class="arr">→</div>
+        <div class="glass" data-step="1"><b>清洗</b>去重、补空、统一格式</div><div class="arr" data-step="1">→</div>
+        <div class="glass" data-step="2"><b>汇总</b>按主题聚合</div><div class="arr" data-step="2">→</div>
+        <div class="glass" data-step="3"><b>发布</b>供下游使用</div>
+      </div>
+      <p class="note glass">任务之间有依赖：上游没跑完，下游不能开始。调度要能重试、能补跑，也要在失败时通知人。</p>
+    </div>
+    <div class="foot">04 计算</div>
+  </section>
+
+  <section class="slide" data-chapter="语义">
+    <h2>语义层让大家说的是同一件事</h2>
+    <div class="quote glass" data-at="semantic.term" style="width:430px; font-size:20px; padding:18px 22px">同一个词，在销售那里是「下单的客户」，在财务那里是「付过款的客户」。数字对不上，往往不是算错了，而是口径不同。</div>
+    <p class="note glass" data-at="semantic.metric" style="width:380px">语义层把业务实体（客户、订单、产品）和指标（收入、留存）定义一次，写清口径，所有人和系统共用。</p>
+    <div class="foot">05 语义</div>
+  </section>
+
+  <section class="slide" data-chapter="语义">
+    <h2>血缘告诉你一个数字从哪里来、会影响谁</h2>
+    <div class="glass card" data-at="semantic.up" style="width:260px"><h3>向上追溯</h3><p>报表上的数字对不上时，沿着血缘找到是哪张表、哪个任务出了问题。</p></div>
+    <div class="glass card" data-at="semantic.down" style="width:260px"><h3>向下评估</h3><p>要改一个字段之前，先看哪些表、报表和模型会受影响。</p></div>
+    <div class="glass card" data-at="semantic.trust" style="width:260px"><h3>说明可信度</h3><p>记录数据来自哪里、谁负责、何时更新，用的人才知道能不能信。</p></div>
+    <div class="foot">06 语义</div>
+  </section>
+
+  <section class="slide" data-chapter="应用">
+    <h2>应用把数据送到需要它的人和系统手里</h2>
+    <div class="glass card" data-at="app.dash" style="width:260px"><h3>看板与报表</h3><p>给管理者和分析师看趋势、做对比。读多写少，要求口径稳定。</p></div>
+    <div class="glass card" data-at="app.apps" style="width:260px"><h3>业务应用</h3><p>让一线员工直接用数据做事，比如审批、派单、盘点。要求实时和可靠。</p></div>
+    <div class="glass card" data-at="app.api" style="width:260px"><h3>接口（API）</h3><p>让其他系统按约定取数。要有权限、限流和版本管理。</p></div>
+    <p class="note glass" data-at="app.base" style="width:380px">应用建立在语义层上：用同一套定义，看板和接口给出的数字才一致。</p>
+    <div class="foot">07 应用</div>
+  </section>
+
+  <section class="slide" data-chapter="智能">
+    <div data-on="ai.screen">
+      <h2>模型和智能体能做多少，取决于它脚下这几层</h2>
+      <div class="stat">
+        <div class="glass"><h3>需要数据</h3><p>训练和检索都要读数据。存储不可靠，模型学到的就是错的。</p></div>
+        <div class="glass" data-step="1"><h3>需要口径</h3><p>智能体要回答「上季度收入是多少」，得知道收入怎么定义。这是语义层的工作。</p></div>
+        <div class="glass" data-step="2"><h3>需要出口</h3><p>结果要通过应用和接口交付，并留下记录，出错时才能追查。</p></div>
+      </div>
+      <p class="note glass">智能是最上面一层。它放大下面各层的质量，也会放大它们的问题。</p>
+    </div>
+    <div class="foot">08 智能</div>
+  </section>
+
+  <section class="slide end" data-name="结尾">
+    <p class="kicker">小结</p>
+    <h1>先把下一层做稳，再往上盖</h1>
+    <p class="lead narrow">存储、计算、语义、应用、智能。每一层只有在下面一层可靠时才有用。</p>
+  </section>
+
+</div>
+</body>
+</html>
