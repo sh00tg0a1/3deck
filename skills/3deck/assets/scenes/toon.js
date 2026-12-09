@@ -267,7 +267,9 @@ window.D3SCENE = function (THREE, api) {
       ' c = mix(c, vec3(0.74,0.52,0.56), smoothstep(500.0, 4200.0, dist) * 0.85);',
       ' gl_FragColor = vec4(c, 1.0); }'].join('\n')
   });
-  var sea = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000), seaMat);
+  // the shader colours by world position, so the plane is cut into ~250-unit cells: a two-triangle plane is clipped by the
+  // near plane, and the world position it interpolates drifts with the camera, so band edges and glints shimmer
+  var sea = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000, 120, 120), seaMat);
   sea.rotation.x = -Math.PI / 2; sea.frustumCulled = false; sea.renderOrder = -10; S.add(sea);
 
   // ---------- helpers for landmark code ----------

@@ -36,6 +36,7 @@ When you fix something new, add it here in the same shape.
 - **Prevention:**
   - Keep a flat panel at least 1 cm off the face it sits on. Kit planes already do.
   - Let ground cross water at a clear slope (0.15 or more), not tangentially.
+  - A huge plane whose shader colours by world position (a sea with foam bands and glints): cut it into cells of a few hundred units (`new THREE.PlaneGeometry(30000, 30000, 120, 120)`). With two triangles the near plane clips them, the interpolated world position drifts as the camera moves, and band edges shimmer; `depth` reports it as a face (the plane) with nothing to fight.
   - Don't put two boxes with a shared face where both show.
 - **Check:** `depth` renders each settled slide twice with different near planes and names the patch that changed, with the world position and colours of the two faces.
 
