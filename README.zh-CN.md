@@ -1,6 +1,6 @@
 <p align="center"><img src="logo/3deck-wordmark.svg" alt="3deck" width="420"></p>
 
-<p align="center">把一份幻灯片放进一个 3D 世界：文字一字不改，镜头跟着章节走。</p>
+<p align="center">把一份幻灯片放进一个 3D 世界。</p>
 
 <p align="center"><a href="README.md">English</a> · <b>中文</b> · <a href="https://sh00tg0a1.github.io/3deck/zh/">在线演示</a> · <a href="https://sh00tg0a1.github.io/3deck/demo/tutorial/zh.html">使用教程</a></p>
 

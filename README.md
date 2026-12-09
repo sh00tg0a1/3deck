@@ -1,6 +1,6 @@
 <p align="center"><img src="logo/3deck-wordmark.svg" alt="3deck" width="420"></p>
 
-<p align="center">Put your slides inside a 3D world. Every word stays; the camera follows the chapters.</p>
+<p align="center">Put your slides inside a 3D world.</p>
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">中文</a> · <a href="https://sh00tg0a1.github.io/3deck/">Live demos</a> · <a href="https://sh00tg0a1.github.io/3deck/demo/tutorial/en.html">Tutorial</a></p>
 

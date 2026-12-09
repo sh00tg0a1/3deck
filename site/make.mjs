@@ -3,12 +3,15 @@
 //
 // usage: node site/make.mjs <out-dir>      writes <out-dir>/index.html (English) and <out-dir>/zh/index.html
 // Thumbnails come from site/shots/<scene>.jpg; the demo decks themselves are built by skills/3deck/scripts/build.mjs.
+// Each card also plays a short clip of its demo, site/clips/<scene>-<lang>.mp4 (made by site/record.mjs), inlined: it is
+// decoded and played only while the card is on screen, and never with reduced motion (the still thumbnail stays).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(ROOT, 'site', 'shots');
+const CLIPS = path.join(ROOT, 'site', 'clips');
 const REPO = 'https://github.com/sh00tg0a1/3deck';
 
 // scene, name en/zh, topic en/zh, where the chapters go en/zh
@@ -82,7 +85,7 @@ const TEXT = {
   "en": {
     "lang": "en",
     "title": "3deck — put your slides inside a 3D world",
-    "tag": "Put your slides inside a 3D world. Every word stays; the camera follows the chapters.",
+    "tag": "Put your slides inside a 3D world.",
     "intro": "3deck is an Agent Skill for Claude Code and other coding agents. A step-by-step wizard turns a finished slide deck into one HTML file that plays offline: a three.js world behind the slides, a place in it for each chapter, and a camera that travels there as you advance.",
     "tutorial": "Tutorial",
     "tutorial_note": "New here? Watch the tutorial: a 3D deck made with 3deck itself →",
@@ -136,7 +139,7 @@ const TEXT = {
   "zh": {
     "lang": "zh-CN",
     "title": "3deck：把幻灯片放进一个 3D 世界",
-    "tag": "把一份幻灯片放进一个 3D 世界：文字一字不改，镜头跟着章节走。",
+    "tag": "把一份幻灯片放进一个 3D 世界。",
     "intro": "3deck 是一个 Agent Skill，Claude Code 等编码 Agent 都能用。它用一步步的向导，把写好的幻灯片做成一个离线可放的 HTML 文件：幻灯片背后是一个 three.js 场景，每一章在场景里有自己的位置，翻页时镜头移到那里。",
     "tutorial": "使用教程",
     "tutorial_note": "第一次用？看使用教程，它本身就是用 3deck 做的 3D 演示 →",
@@ -189,21 +192,44 @@ const TEXT = {
   }
 };
 
-const CSS = "\n:root{--bg:#05070B;--panel:#0B111A;--line:rgba(150,200,250,.16);--ink:#EAF2FA;--mute:rgba(205,222,240,.68);--acc:#4FD8FF}\n*{box-sizing:border-box}\nhtml,body{margin:0;background:var(--bg);color:var(--ink);\n  font:16px/1.65 system-ui,-apple-system,\"PingFang SC\",\"Hiragino Sans GB\",\"Microsoft YaHei\",sans-serif}\na{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}\n.wrap{max-width:1120px;margin:0 auto;padding:0 16px}\nheader{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0}\nheader img{height:44px;width:auto}\nheader nav{display:flex;gap:18px;font-size:14px}\n.hero{padding:48px 0 40px;border-bottom:1px solid var(--line)}\n.hero h1{font-size:clamp(26px,5vw,44px);line-height:1.25;margin:0 0 18px;font-weight:700;max-width:880px}\n.hero p{color:var(--mute);max-width:760px;margin:0}\n.hero p.tut{margin-top:16px;font-size:15px}\nsection{padding:44px 0;border-bottom:1px solid var(--line)}\nh2{font-size:22px;margin:0 0 6px}\n.note{color:var(--mute);margin:0 0 22px;font-size:15px}\n.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:18px}\n.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}\n.card .shot{display:block;aspect-ratio:16/9;background:#000}\n.card .shot img{width:100%;height:100%;object-fit:cover;display:block}\n.card .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:4px;flex:1}\n.card .name{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}\n.card h3{margin:0;font-size:17px;line-height:1.4}\n.card p{margin:0;color:var(--mute);font-size:14px}\n.card .links{margin-top:auto;padding-top:10px;display:flex;gap:16px;font-size:14px}\nol.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;counter-reset:s}\n@media(max-width:1000px){ol.steps{grid-template-columns:repeat(4,minmax(0,1fr))}}\n@media(max-width:600px){ol.steps{grid-template-columns:1fr}}\nol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;\n  font-size:14px;color:var(--mute)}\nol.steps li b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}\nol.steps li b::before{content:counter(s) \"  \";color:var(--acc);font-variant-numeric:tabular-nums}\npre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 12px;\n  font:13px/1.6 ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;color:#CFE6F7}\nfooter{padding:28px 0 40px;color:var(--mute);font-size:13px}\n";
+const CSS = "\n:root{--bg:#05070B;--panel:#0B111A;--line:rgba(150,200,250,.16);--ink:#EAF2FA;--mute:rgba(205,222,240,.68);--acc:#4FD8FF}\n*{box-sizing:border-box}\nhtml,body{margin:0;background:var(--bg);color:var(--ink);\n  font:16px/1.65 system-ui,-apple-system,\"PingFang SC\",\"Hiragino Sans GB\",\"Microsoft YaHei\",sans-serif}\na{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}\n.wrap{max-width:1120px;margin:0 auto;padding:0 16px}\nheader{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0}\nheader img{height:44px;width:auto}\nheader nav{display:flex;gap:18px;font-size:14px}\n.hero{padding:48px 0 40px;border-bottom:1px solid var(--line)}\n.hero h1{font-size:clamp(26px,5vw,44px);line-height:1.25;margin:0 0 18px;font-weight:700;max-width:880px}\n.hero p{color:var(--mute);max-width:760px;margin:0}\n.hero p.tut{margin-top:16px;font-size:15px}\nsection{padding:44px 0;border-bottom:1px solid var(--line)}\nh2{font-size:22px;margin:0 0 6px}\n.note{color:var(--mute);margin:0 0 22px;font-size:15px}\n.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:18px}\n.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}\n.card .shot{display:block;aspect-ratio:16/9;background:#000;position:relative}\n.card .shot img{width:100%;height:100%;object-fit:cover;display:block}\n.card .shot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}\n.card .shot video.on{opacity:1}\n.card .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:4px;flex:1}\n.card .name{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}\n.card h3{margin:0;font-size:17px;line-height:1.4}\n.card p{margin:0;color:var(--mute);font-size:14px}\n.card .links{margin-top:auto;padding-top:10px;display:flex;gap:16px;font-size:14px}\nol.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;counter-reset:s}\n@media(max-width:1000px){ol.steps{grid-template-columns:repeat(4,minmax(0,1fr))}}\n@media(max-width:600px){ol.steps{grid-template-columns:1fr}}\nol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;\n  font-size:14px;color:var(--mute)}\nol.steps li b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}\nol.steps li b::before{content:counter(s) \"  \";color:var(--acc);font-variant-numeric:tabular-nums}\npre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:0 0 12px;\n  font:13px/1.6 ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;color:#CFE6F7}\nfooter{padding:28px 0 40px;color:var(--mute);font-size:13px}\n.brand{font-family:\"SF Pro Display\",\"Inter\",\"Helvetica Neue\",Arial,sans-serif;font-weight:700;letter-spacing:-.02em;color:var(--ink);font-size:1.06em}\n.brand span{color:var(--acc)}\n";
 
+// the name as the logo writes it: bold, set tight, the 3 in the accent colour
+const BRAND = '<span class="brand"><span>3</span>deck</span>';
 const e = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 const dataUri = (p, mime) => `data:${mime};base64,` + fs.readFileSync(p).toString('base64');
 
+// plays each card's clip while the card is on screen; with reduced motion the still thumbnail stays
+const PLAY = `(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  const load = v => {
+    if (v.src) return;
+    const b = atob(document.getElementById(v.dataset.clip).textContent.trim()), u = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' }));
+  };
+  const io = new IntersectionObserver(es => es.forEach(en => {
+    const v = en.target;
+    if (en.isIntersecting) { load(v); v.play().catch(() => {}); } else v.pause();
+  }), { threshold: 0.35 });
+  document.querySelectorAll('video[data-clip]').forEach(v => { v.addEventListener('playing', () => v.classList.add('on'), { once: true }); io.observe(v); });
+})();`;
+
 const page = t => {
   const up = t.up;
+  const clips = [];
   const cards = SCENES.map(([s, nEn, nZh, tEn, tZh, wEn, wZh]) => {
     const zh = t.own === 'zh';
     const [name, topic, where] = zh ? [nZh, tZh, wZh] : [nEn, tEn, wEn];
     const shot = path.join(SHOTS, `${s}.jpg`);
     if (!fs.existsSync(shot)) { console.error(`make: missing thumbnail ${shot}`); process.exit(1); }
     const own = `${up}demo/${s}/${t.own}.html`, other = `${up}demo/${s}/${t.other}.html`;
+    const clip = path.join(CLIPS, `${s}-${t.own}.mp4`), hasClip = fs.existsSync(clip);
+    if (hasClip) clips.push(`<script type="application/octet-stream" id="clip-${s}">${fs.readFileSync(clip).toString('base64')}</script>`);
+    else console.error(`make: no clip ${path.relative(ROOT, clip)}; the card shows the still only`);
+    const video = hasClip ? `<video muted loop playsinline preload="none" aria-hidden="true" data-clip="clip-${s}"></video>` : '';
     return `      <article class="card">
-        <a class="shot" href="${own}"><img src="${dataUri(shot, 'image/jpeg')}" alt="${e(name)}" width="640" height="360"></a>
+        <a class="shot" href="${own}"><img src="${dataUri(shot, 'image/jpeg')}" alt="${e(name)}" width="640" height="360">${video}</a>
         <div class="body">
           <span class="name">${e(name)}</span>
           <h3>${e(topic)}</h3>
@@ -234,7 +260,7 @@ const page = t => {
   </header>
   <div class="hero">
     <h1>${e(t.tag)}</h1>
-    <p>${e(t.intro)}</p>
+    <p>${e(t.intro).replace(/^3deck/, BRAND)}</p>
     <p class="tut"><a href="${tut}">${e(t.tutorial_note)}</a></p>
   </div>
   <section>
@@ -258,6 +284,8 @@ ${steps}
   </section>
   <footer>${e(t.foot)} · <a href="${REPO}">github.com/sh00tg0a1/3deck</a></footer>
 </div>
+${clips.join('\n')}
+<script>${PLAY}</script>
 </body>
 </html>
 `;
