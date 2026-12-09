@@ -111,6 +111,11 @@ html.d3 :where(.d3-call) {
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
 html.d3 .d3-call { transform-origin: 0 0; }
+/* a row label that would fold into narrow columns (anchor.js): text across the full width, each element child (the
+   note beside it) on its own line under the text */
+html.d3 .d3-call.d3-call-stack { display: block !important; }
+html.d3 .d3-call.d3-call-stack::before { margin-right: .5em; }
+html.d3 .d3-call.d3-call-stack > * { display: block !important; margin: 3px 0 0 !important; }
 /* leader lines: thin, in the accent colour, a ring and a dot on the object; drawn in stage px, 1 screen px wide */
 html.d3 .d3-leaders { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: visible; pointer-events: none; }
 html.d3 .d3-leaders line, html.d3 .d3-leaders circle { vector-effect: non-scaling-stroke; stroke: var(--d3-accent, #4FD8FF); stroke-width: 1; fill: none; }

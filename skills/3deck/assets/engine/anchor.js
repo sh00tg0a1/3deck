@@ -302,6 +302,14 @@
       // at most CALL_H tall or CALL_WMAX wide; only the default width is touched. A width the author set is kept: the
       // default cap would otherwise squeeze it (max-width wins over width), folding a wide list into a tall column
       var cs = getComputedStyle(c.el);
+      // a row (number | text | note, a flex line) squeezed into a label folds every column into a narrow stack of
+      // two or three words each; once it takes more than one line, it is laid out as a block instead: the text runs
+      // the full width and the note goes under it (anchor.css .d3-call-stack). A row that fits on one line stays a row
+      if (/flex/.test(cs.display) && !/column/.test(cs.flexDirection)) {
+        var lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+        var inner = c.el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        if (inner > lh * 1.5) { c.el.classList.add('d3-call-stack'); cs = getComputedStyle(c.el); }
+      }
       if (cs.maxWidth === '300px' && c.el.style.width) c.el.style.setProperty('max-width', 'none');
       else if (cs.maxWidth === '300px' && c.el.offsetHeight > CALL_H) {
         for (var w = 340; w <= CALL_WMAX && c.el.offsetHeight > CALL_H; w += 40) c.el.style.setProperty('max-width', w + 'px');
