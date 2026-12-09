@@ -29,6 +29,16 @@ The result is one HTML file that plays offline and falls back to the flat deck w
   - that nothing shakes or flickers, the subject isn't hidden behind text, the camera doesn't pass through walls or move too fast
   - that text placed in the scene is big enough to read, and that a page on a screen or board is shot in its surroundings with nothing standing in front of its words
 
+## Requirements
+
+The agent runs the skill's scripts on your machine, so three things need to be there. The skill itself pulls in no packages.
+
+| What | Version | Check | If it's missing |
+| --- | --- | --- | --- |
+| Python | 3.7+ | `python3 --version` | macOS: `xcode-select --install`, or [python.org](https://www.python.org/downloads/). Windows: [python.org](https://www.python.org/downloads/) or `winget install Python.Python.3.12` (the command is then `py` or `python`). Linux: your package manager |
+| Node.js | 22+ (for its built-in WebSocket) | `node --version` | [nodejs.org](https://nodejs.org/), or `nvm install 22` |
+| Chrome or Chromium | a recent one | — | the check script drives it headless. It is found in the usual places on macOS, Linux and Windows; anywhere else, set `CHROME=/path/to/chrome` |
+
 ## Install
 
 ```bash
@@ -42,8 +52,6 @@ git clone https://github.com/sh00tg0a1/3deck.git
 cp -r 3deck/skills/3deck ~/.claude/skills/        # Claude Code, personal
 # or per project: cp -r 3deck/skills/3deck <project>/.claude/skills/
 ```
-
-Needs Python 3.7+, Node.js 22+ (for its built-in WebSocket) and Chrome or Chromium. The skill itself pulls in no packages.
 
 ## Use
 

@@ -31,6 +31,16 @@
   - 画面不晃、不闪；主体不被文字挡住；镜头不穿墙、不超速
   - 放进场景的文字够大、看得清；屏幕、告示板上的页面连同周围环境一起入画，文字前面没有东西挡着
 
+## 环境准备
+
+skill 的脚本由 Agent 在你的电脑上运行，所以需要先装好下面三样。skill 本身不依赖任何第三方包。
+
+| 需要 | 版本 | 怎么查 | 没有的话 |
+| --- | --- | --- | --- |
+| Python | 3.7+ | `python3 --version` | macOS：`xcode-select --install`，或从 [python.org](https://www.python.org/downloads/) 下载。Windows：从 [python.org](https://www.python.org/downloads/) 下载，或 `winget install Python.Python.3.12`（命令是 `py` 或 `python`）。Linux：用系统的包管理器 |
+| Node.js | 22+（要用到它内置的 WebSocket） | `node --version` | [nodejs.org](https://nodejs.org/)，或 `nvm install 22` |
+| Chrome 或 Chromium | 较新的版本 | — | 检查脚本用无界面模式驱动它。macOS、Linux、Windows 的常见安装位置都能自动找到；装在别处时设置 `CHROME=/path/to/chrome` |
+
 ## 安装
 
 ```bash
@@ -44,8 +54,6 @@ git clone https://github.com/sh00tg0a1/3deck.git
 cp -r 3deck/skills/3deck ~/.claude/skills/        # Claude Code，个人级
 # 或者放进某个项目：cp -r 3deck/skills/3deck <项目>/.claude/skills/
 ```
-
-需要 Python 3.7+、Node.js 22+（要用到它内置的 WebSocket）和 Chrome 或 Chromium；skill 本身不依赖任何第三方包。
 
 ## 使用
 
