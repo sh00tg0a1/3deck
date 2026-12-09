@@ -647,10 +647,116 @@
   var cueTok = 0;
   document.addEventListener('deck:before', function (e) {
     var d = e.detail, tok = ++cueTok;
+    unfocus();
     cueSet(cueMap(d.to, true), true);
-    setTimeout(function () { if (tok === cueTok) cueSet(cueMap(deck.index(), false)); }, reduce ? 0 : d.hold || 0);
+    setTimeout(function () { if (tok === cueTok) cueSet(withFocus(cueMap(deck.index(), false))); }, reduce ? 0 : d.hold || 0);
   });
-  document.addEventListener('deck:step', function () { ++cueTok; cueSet(cueMap(deck.index(), false)); });
+  document.addEventListener('deck:step', function () { unfocus(); ++cueTok; cueSet(cueMap(deck.index(), false)); });
+
+  // --- focus: the words and the scene answer each other ---
+  // Linked: a page element with a data-cue the scene knows (a cue or a point), and every data row of a chart (its mark in the
+  // chart is where the pointer goes). Hovering a linked element, or the scene near its point (its data-at point, else the first
+  // of its cue names that is a point), focuses it: its cues take its values, the names of the slide's other cue elements go to
+  // 0 (those on its ancestors keep theirs), a chart row becomes the current row, and the slide's other linked elements step
+  // back (.d3-focusing on the slide, .d3-focus on the element). A click pins the focus; a click on nothing, a page turn or a
+  // step lets it go. Touch: a tap pins. Only what is shown on the active slide takes part.
+  var focus = { hover: null, pin: null, el: null }, linkDone = false;
+  var shownIn = function (el, sl) {
+    for (var e = el; e && e !== sl.parentNode; e = e.parentElement) if (e.hasAttribute('data-step') && !e.classList.contains('shown')) return false;
+    return true;
+  };
+  var markLinked = function () {
+    linkDone = true;
+    var pts = api.points || {};
+    deck.slides.forEach(function (sl) {
+      [].slice.call(sl.querySelectorAll('[data-cue]')).forEach(function (el) {
+        if (cueToks(el).some(function (t) { return !t.bad && (cues[t.name] || pts[t.name]); })) el.classList.add('d3-linked');
+      });
+      [].slice.call(sl.querySelectorAll('.d3-chart-on table[data-chart] tr')).forEach(function (tr) { if (tr.querySelector('td')) tr.classList.add('d3-linked'); });
+    });
+  };
+  var linkedEls = function (k) {
+    var sl = deck.slides[k];
+    if (!sl) return [];
+    if (!linkDone) markLinked();
+    return [].slice.call(sl.querySelectorAll('.d3-linked')).filter(function (el) { return shownIn(el, sl); });
+  };
+  var pickPt = function (el) {
+    var pts = api.points || {}, a = el.getAttribute('data-at');
+    if (a && pts[a]) return pts[a];
+    var t = cueToks(el).filter(function (t) { return !t.bad && pts[t.name]; })[0];
+    return t ? pts[t.name] : null;
+  };
+  // the cue map with the focus applied: the focused element's names over its ancestors', every other name 0
+  var withFocus = function (map) {
+    var f = focus.el, sl = deck.slides[deck.index()];
+    if (!f || !sl || !sl.contains(f) || !f.hasAttribute('data-cue')) return map;
+    var chain = [], out = {};
+    for (var e = f; e && e !== sl.parentNode; e = e.parentElement) if (e.hasAttribute('data-cue')) chain.unshift(e);
+    chain.forEach(function (e) { cueToks(e).forEach(function (t) { if (!t.bad) out[t.name] = t.v; }); });
+    return out;
+  };
+  var showFocus = function () {
+    var el = focus.hover || focus.pin;
+    if (el === focus.el) return false;
+    if (focus.el) focus.el.classList.remove('d3-focus');
+    focus.el = el;
+    deck.slides.forEach(function (s) { s.classList.toggle('d3-focusing', !!el && s.contains(el)); });
+    if (el) el.classList.add('d3-focus');
+    return true;
+  };
+  var applyFocus = function () { if (showFocus()) { ++cueTok; cueSet(withFocus(cueMap(deck.index(), false))); } };
+  function unfocus() { focus.hover = focus.pin = null; showFocus(); root.classList.remove('d3-pick'); }
+  var pageTarget = function (t) {
+    var sl = deck.slides[deck.index()];
+    if (!t || !t.closest || !sl || !sl.contains(t)) return null;
+    var mk = t.closest('.d3-mk'), el = mk && mk._tr ? mk._tr : t.closest('[data-cue]');
+    return el && el !== sl && el.classList.contains('d3-linked') && shownIn(el, sl) ? el : null;
+  };
+  // the pointer is on the scene: on the slide's empty space, the page around the stage or the canvas
+  var bare = function (t) { return t === deck.slides[deck.index()] || t === document.body || t === root || t === canvas || (t && t.id === 'stage'); };
+  var PV = new THREE.Vector3();
+  var where = function (p) {
+    if (p.obj) { p.obj.updateWorldMatrix(true, false); PV.copy(p.local || PV.set(0, 0, 0)).applyMatrix4(p.obj.matrixWorld); } else PV.copy(p.v);
+    var dist = PV.distanceTo(cam.position);
+    PV.project(cam);
+    if (PV.z > 1 || PV.z < -1) return null;
+    // the pick radius: the pinned thing's size on screen, at least a finger's width
+    var rpx = p.r / (dist * Math.tan(cam.fov * Math.PI / 360)) * H / 2;
+    return { x: (PV.x + 1) / 2 * W, y: (1 - PV.y) / 2 * H, r: Math.max(28, Math.min(120, rpx * 1.2)) };
+  };
+  var scenePick = function (x, y) {
+    if (job) return null;
+    var best = null, bd = Infinity;
+    linkedEls(deck.index()).forEach(function (el) {
+      var p = pickPt(el), s = p && where(p);
+      if (!s) return;
+      var d = Math.hypot(x - s.x, y - s.y);
+      if (d < s.r && d < bd) { bd = d; best = el; }
+    });
+    return best;
+  };
+  var hoverAt = function (t, x, y) {
+    var el = pageTarget(t), sc = null;
+    if (!el && bare(t)) el = sc = scenePick(x, y);
+    root.classList.toggle('d3-pick', !!sc);
+    if (el !== focus.hover) { focus.hover = el; applyFocus(); }
+  };
+  var lastMove = null, moveRaf = 0;
+  document.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') return;
+    lastMove = e;
+    if (!moveRaf) moveRaf = requestAnimationFrame(function () { moveRaf = 0; hoverAt(lastMove.target, lastMove.clientX, lastMove.clientY); });
+  }, { passive: true });
+  root.addEventListener('mouseleave', function () { focus.hover = null; root.classList.remove('d3-pick'); applyFocus(); });
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('button, a, input, select, textarea, label, img, #d3-ui, #d3-toc, #d3-lb')) return;
+    var el = pageTarget(t);
+    if (!el && bare(t)) el = scenePick(e.clientX, e.clientY);
+    focus.pin = el && el !== focus.pin ? el : null;
+    applyFocus();
+  });
 
   // --- HUD: which zone we are in ---
   var rail = document.createElement('div');
@@ -689,11 +795,27 @@
   // --- hooks for verify.mjs and for screenshots ---
   window.__3deck = {
     ok: true,
-    v: 5,   // engine hook level; verify.mjs refuses a build whose engine is older than it expects (bump with every new hook it uses)
+    v: 6,   // engine hook level; verify.mjs refuses a build whose engine is older than it expects (bump with every new hook it uses)
     at: at,
     zones: api.zones,
     // verify.mjs cue: the names a scene registered, the points it pinned, and every cue's level now
-    cues: function () { var lv = {}; Object.keys(cues).forEach(function (n) { lv[n] = cues[n].level; }); Object.keys(beacons).forEach(function (n) { lv[n] = beacons[n].level; }); return { cues: Object.keys(cues), points: Object.keys(api.points || {}), level: lv }; },
+    cues: function () { var lv = {}, tg = {}; Object.keys(cues).forEach(function (n) { lv[n] = cues[n].level; tg[n] = cues[n].target; }); Object.keys(beacons).forEach(function (n) { lv[n] = beacons[n].level; tg[n] = beacons[n].target; }); return { cues: Object.keys(cues), points: Object.keys(api.points || {}), level: lv, target: tg }; },
+    // verify.mjs focus: the active slide's linked elements (shown ones), where each is picked in the scene, and the focused one
+    links: function () {
+      return linkedEls(deck.index()).map(function (el, i) {
+        var p = pickPt(el), s = p && !job ? where(p) : null, mk = null;
+        if (el.tagName === 'TR') [].slice.call(document.querySelectorAll('.d3-mk')).forEach(function (m) { if (m._tr === el) mk = m; });
+        var r = (mk ? mk.querySelector('.d3-hit') || mk : el).getBoundingClientRect(), hitAt = null, sc = null;
+        // where the pointer reaches it: the first point of a 5x5 grid over its box that lands on it
+        for (var gy = 0; gy < 5 && !hitAt; gy++) for (var gx = 0; gx < 5 && !hitAt; gx++) {
+          var x = r.left + r.width * (gx * 2 + 1) / 10, y = r.top + r.height * [2, 1, 3, 0, 4][gy] * 2 / 10 + r.height / 10;
+          if (pageTarget(document.elementFromPoint(x, y)) === el) hitAt = [Math.round(x), Math.round(y)];
+        }
+        if (s) { var under = document.elementFromPoint(s.x, s.y); sc = bare(under) ? 'scene' : pageTarget(under) === el ? 'self' : 'covered'; }
+        return { i: i, tag: el.tagName.toLowerCase(), cue: el.getAttribute('data-cue') || '', text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+          box: [r.left, r.top, r.width, r.height], hit: hitAt, pick: s ? [Math.round(s.x), Math.round(s.y), Math.round(s.r)] : null, under: sc, focus: el === focus.el };
+      });
+    },
     state: function () { return { ok: true, moving: !!job, frozen: !!frozen, index: deck.index(), cam: cur.base || cur }; },
     view: function (k) { return norm(S.view(at[k])); },
     // freeze the camera part-way between two slides' views (t: 0..1), for filmstrips

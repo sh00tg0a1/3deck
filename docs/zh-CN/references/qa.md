@@ -3,7 +3,7 @@
 # 验收
 
 ```bash
-node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-verify [--headed] [--shots-only] [--all] [--dpr N] [--skip calm,depth,clear,contrast,path,comfort,place,read,carrier]
+node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-verify [--headed] [--shots-only] [--all] [--dpr N] [--skip calm,depth,clear,contrast,path,comfort,place,read,carrier,sync,focus]
 ```
 
 脚本自己启动 Chrome（找不到时设 `CHROME=/path/to/chrome`），不需要安装任何包。它往 `--out` 目录写出：
@@ -16,7 +16,7 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 
 `--dpr N` 按设备像素比 N 渲染（默认 1）。用 `--dpr 2` 可以看到 Retina 显卡画出来的样子：有些问题（灯周围的斑点、闪烁的边缘）只在 2 倍下出现。总览图的排版仍然是 480×270 的小图。
 
-`--skip calm,depth,clear,contrast,path,comfort,place,read,carrier` 跳过列出的检查（每项都显示为 SKIP）。这些检查各自会打印耗时；在一份 10 页的演示上，`calm` 约 28 秒，`path` 约 7 秒，其余都在 2 秒以内。`--only calm,path` 只运行这几项检查，别的都不跑，调场景时很方便。
+`--skip calm,depth,clear,contrast,path,comfort,place,read,carrier,sync,focus` 跳过列出的检查（每项都显示为 SKIP）。这些检查各自会打印耗时；在一份 10 页的演示上，`calm` 约 28 秒，`focus` 约 12 秒，`path` 约 7 秒，其余都在 2 秒以内。`--only calm,path` 只运行这几项检查，别的都不跑，调场景时很方便。
 
 在 `verify.mjs` 最近一次修改之前构建的文件，会立刻失败并提示「this build is older than verify.mjs; rebuild it with build.mjs」（引擎会写入 `__3deck.v` 标记），而不是中途崩溃。
 
@@ -40,6 +40,8 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 | `place` | 在 `3deck.json` 里设置了 `"text": "world"` 时，每个内容页都要有 `[data-on]` 或 `[data-at]` 元素、向后仰（`data-lean`）、含图表（`data-chart`）或联动（`data-cue`），或者它的 section 写了 `data-float`；信息里列出仍在浮动的页。无论哪种模式，每个 `data-on` / `data-at` 的名字都必须是场景注册过的，而且每个都直接位于它的 `<section>` 下，不在一排卡片或一个列表里 | 文字浮在场景上，而场景里本有它们该落的物件；拼写错误或缺了某个点，悄悄留下一张平面卡片；引线标注和外层容器的布局纠缠在一起 |
 | `read` | 落在表面上的文字，稳定之后仍然读得清：最小的文字在 1280×720 下至少 14 px（由 `anchor.js` 测量）。展示所有分步时，没有任何引线标注和别的引线标注或这一页的标题重叠。向后仰的文字（`data-lean`），在引擎选定的倾角下，最远的那一行也有 14 px。没有任何东西落在表面上或向后仰时为 SKIP | 表面上的文字太多；表面看起来太小或太斜；向后仰的块太长，倾不起来；标注点在屏幕上靠得很近时，标签堆在一起 |
 | `carrier` | 每个落在载体上的页面（`data-on`），稳定、展示所有分步之后：它的文字至多占画面的一半，并且被一直挡在前面的不透明物体遮住的部分至多 8%（从遮挡层读回；超限时，场景时钟向前拨 2 秒、拨两次，取最小的占比，所以路过的人不会让它失败）。信息里列出每一页的文字占画面的多少。没有页面落在载体上时为 SKIP | 特写读起来像是画框里的一张平面幻灯片（这一页场景自己的 `view`，或者载体对它的文字来说太小）；镜头和文字之间有柱子、灯或树 |
+| `sync` | 从前一页进入最多 4 个标注页，逐帧计时：每个不带分步的标注，框体过半透明的时刻不早于它第一行文字 400 ms 以上。没有标注页时为 SKIP | 镜头还在飞时标注框就淡入，空着等文字出来（引擎会让标注等本页的入场等待；演示自己的样式给 `.d3-call` 加动画可能破坏这一点） |
+| `focus` | 在最多 4 个有联动元素（场景认识的 `data-cue`、图表的行）的页面上，展示所有分步，用真实的鼠标事件：指向每个元素就聚焦它，它的联动指向它自己的值，图表的那一行成为当前行；指向它在场景里的点位，聚焦的是同一个元素（被本页自己的文字盖住的点位只计数，不去指）；点击钉住第一个元素后，鼠标悬停到另一个元素再离开，聚焦仍在；点击空白处放开。没有 `data-cue` 和 `data-chart` 时为 SKIP | 鼠标够不到某个元素（别的内容块压在它上面）；演示的样式关掉了卡片的 `pointer-events`；场景点位注册得离它所指的东西太远 |
 | `single` | 播放构建出的文件时，浏览器除了这个文件本身，不请求任何东西 | 场景按 URL 加载了贴图、模型或字体（改成在画布上画，或内嵌为 data URI）；有 `build.mjs` 没看到的引用 |
 
 无头模式下测到的帧率只能参考。要在实际放映的那台机器上跑 `--headed`，目标是 60。`--headed` 需要一块处于唤醒状态的屏幕：没有的话 Chrome 画不出东西，verify 会在 90 秒后带着提示信息停下，而不是一直等。被中断的 verify（Ctrl-C、超时）会关掉它的 Chrome，不会留下任何还在运行的进程。

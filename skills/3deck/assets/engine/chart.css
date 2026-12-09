@@ -21,19 +21,20 @@
 .d3-chart-svg .d3-base { stroke: currentColor; stroke-opacity: .35; stroke-width: 1; }
 .d3-chart-svg .d3-track { stroke: currentColor; stroke-opacity: .1; }
 .d3-chart-svg .d3-seg { stroke-width: 3; stroke-linecap: round; fill: none; }
+.d3-chart-svg rect.d3-hit { fill: transparent; stroke: none; pointer-events: all; }
 
 /* marks: off (not yet revealed) and on. A row's bar rises, its stretch of line draws, its arc sweeps; labels follow. */
 .d3-chart-svg .d3-bar { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); }
 .d3-chart-svg .d3-seg { stroke-dasharray: 1; stroke-dashoffset: 1; }
 .d3-chart-svg .d3-dot { transform-box: fill-box; transform-origin: 50% 50%; transform: scale(0); }
 .d3-chart-svg .d3-arc { stroke-dasharray: 0 100; }
-.d3-chart-svg .d3-mk text, .d3-chart-svg .d3-mk rect:not(.d3-bar) { opacity: 0; }
+.d3-chart-svg .d3-mk text, .d3-chart-svg .d3-mk rect:not(.d3-bar):not(.d3-hit) { opacity: 0; }
 .d3-chart-svg .d3-mk.on .d3-bar, .d3-chart-svg .d3-mk.on .d3-dot { transform: none; }
 .d3-chart-svg .d3-mk.on .d3-seg { stroke-dashoffset: 0; }
 .d3-chart-svg .d3-mk.on .d3-arc { stroke-dasharray: var(--len) 100; }
 .d3-chart-svg .d3-mk.on text { opacity: 1; }
 .d3-chart-svg .d3-mk.on .d3-lab { opacity: .78; }
-.d3-chart-svg .d3-mk.on rect:not(.d3-bar) { opacity: 1; }
+.d3-chart-svg .d3-mk.on rect:not(.d3-bar):not(.d3-hit) { opacity: 1; }
 /* the latest revealed row is the one being talked about: the other marks step back; their words stay readable */
 .d3-chart.d3-has-cur .d3-mk.on:not(.cur) :is(.d3-bar, .d3-arc, .d3-seg, .d3-dot) { opacity: .45; }
 .d3-chart.d3-has-cur .d3-mk.on.cur .d3-lab { opacity: 1; }

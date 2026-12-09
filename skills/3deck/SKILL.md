@@ -212,7 +212,7 @@ Write `zones`, `order` and `renumber`, then set `wizard.step = 4`.
        </div>
      </section>
      ```
-   - **Charts and cues** (both modes): mark the table with `data-chart` and the elements with `data-cue`; structure, not words (`references/deck-format.md`). A new metaphor registers its cues with `api.cue` (`references/scene-contract.md`). In the samples, step through a chart page and a cue page and look at each step.
+   - **Charts and cues** (both modes): mark the table with `data-chart` and the elements with `data-cue`; structure, not words (`references/deck-format.md`). A new metaphor registers its cues with `api.cue` (`references/scene-contract.md`). In the samples, step through a chart page and a cue page and look at each step, then point at the linked rows and objects: each answers the pointer (hover, click to pin).
    - **With `"text": "float"`:** offer anchors on a few pages where they read naturally. Good candidates:
      - a quote or a principle → a book or a painting
      - a plan or a list → a whiteboard

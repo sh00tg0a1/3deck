@@ -2,7 +2,7 @@
 // 3deck verify: open a built deck in Chrome and check it before anyone sees it.
 //
 // usage: node verify.mjs <built.html> --source <flat deck.html> [--out <dir>] [--headed] [--shots-only] [--all]
-//                        [--dpr N] [--skip calm,depth,clear,contrast,path,comfort,place,read,carrier]
+//                        [--dpr N] [--skip calm,depth,clear,contrast,path,comfort,place,read,carrier,sync,focus]
 //
 // Checks (each prints PASS/FAIL; exit code 1 if any fails):
 //   text      every slide's words equal the flat deck's (after the config's renumber pairs)
@@ -21,6 +21,9 @@
 //   read      anchored text is at least 14 px at 1280x720
 //   carrier   a page on a carrier (data-on) is shot in its surroundings (its words cover at most ~half the frame) and
 //             nothing in the scene stands in front of its words
+//   sync      arriving at a callout page, each callout box comes in with its words, not while the camera is still flying
+//   focus     with a real mouse: pointing at a linked element (data-cue, a chart row) or at its point in the scene focuses it
+//             and sets its cues; a click pins the focus, a click on nothing lets it go
 // Output in --out (default ./3deck-verify): report.json, sheet.png (cover, each zone's first page, end,
 // and a 5-frame filmstrip of the longest move), plus each screenshot.
 import fs from 'node:fs';
@@ -40,7 +43,7 @@ const shotsOnly = argv.includes('--shots-only');
 const dpr = Math.max(1, +opt('--dpr', 1) || 1);    // device pixel ratio; 2 shows what a Retina GPU draws
 const skip = new Set(String(opt('--skip', '')).split(',').map(x => x.trim()).filter(Boolean));
 const only = opt('--only') ? String(opt('--only')).split(',').map(x => x.trim()) : null;   // just these visual checks, for iterating
-const VISUAL = ['calm', 'depth', 'clear', 'contrast', 'path', 'comfort', 'place', 'read', 'carrier'];
+const VISUAL = ['calm', 'depth', 'clear', 'contrast', 'path', 'comfort', 'place', 'read', 'carrier', 'sync', 'focus'];
 const byOnly = new Set(); if (only) for (const n of VISUAL) if (!only.includes(n)) { skip.add(n); byOnly.add(n); }
 const allShots = argv.includes('--all');   // screenshot every slide, not just the first page of each zone
 fs.mkdirSync(out, { recursive: true });
@@ -141,7 +144,7 @@ const check = (name, ok, detail, ms) => {
 
 // ---------- visual checks: calm, clear, path ----------
 // All three look at the 3D picture only. Thresholds were calibrated on the demo decks; see references/qa.md.
-const ENGINE = 5;   // the stage.js hook level this verify.mjs needs (window.__3deck.v)
+const ENGINE = 6;   // the stage.js hook level this verify.mjs needs (window.__3deck.v)
 const T = {
   calmMs: 2400,        // calm: observation window (the first frame is dropped: scene easing may still be arriving)
   calmFrames: 7,       // calm: screenshots in the window
@@ -161,6 +164,7 @@ const T = {
   comfortPitch: 80,    // comfort: view pitch beyond this tilts the horizon
   readPx: 14,          // read: smallest anchored text, px at 1280x720
   carrierArea: 0.5,    // carrier: the words of a data-on page cover at most this share of the frame (else it reads as a flat slide)
+  syncMs: 400,         // sync: a callout's box may show at most this long before its first line of text
   zfight: 0.0002,     // depth: a patch decided by depth rounding bigger than this share of the frame (about 180 px) fails
   carrierCover: 0.08,  // carrier: at most this share of the words' area may be hidden by something in front
   clearMax: 0.30,      // clear: share of the subject's rectangle covered by text
@@ -442,7 +446,91 @@ async function visual(meta, film) {
   if (!skipped('comfort')) await comfortCheck(meta);
   if (!skipped('place')) await placeCheck(meta);
   if (!skipped('read') || !skipped('carrier')) await readCheck(meta, skipped);
+  if (!skipped('sync')) await syncCheck(meta);
+  if (!skipped('focus')) await focusCheck(meta);
   await js('deck.go(0)'); await settle(300);
+}
+
+// sync: an arriving page's callout boxes come in with their words. Arrive at up to 4 callout pages from the page before and
+// time, frame by frame, when each callout (no build step) passes half opacity and when its first line of text does. A box
+// that shows more than T.syncMs before its words hangs empty while the camera is still flying.
+async function syncCheck(meta) {
+  const t0 = Date.now();
+  const ks = (await js(`deck.slides.map((s, k) => k > 0 && s.querySelector('[data-at]:not([data-step])') ? k : -1).filter(k => k > 0)`)).slice(0, 4);
+  if (!ks.length) return check('sync', 'skip', 'no callout page', Date.now() - t0);
+  const bad = [], seen = [];
+  for (const k of ks) {
+    await js(`deck.go(${k - 1})`); await settle(700);
+    const rows = await js(`(async () => {
+      const sl = deck.slides[${k}], op = el => { let o = 1; for (let n = el; n && n !== sl.parentNode; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o; };
+      const first = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.trim()) return n.parentElement; return e; };
+      const rows = [...sl.querySelectorAll('[data-at]:not([data-step])')].map(e => ({ e, t: first(e), box: -1, text: -1 }));
+      deck.go(${k}); const t0 = performance.now();
+      await new Promise(res => { const f = () => { const t = performance.now() - t0;
+        rows.forEach(r => { if (r.box < 0 && op(r.e) > 0.5) r.box = t; if (r.text < 0 && op(r.t) > 0.5) r.text = t; });
+        if (t < 4500 && rows.some(r => r.box < 0 || r.text < 0)) requestAnimationFrame(f); else res(); }; f(); });
+      return rows.map(r => ({ name: r.e.getAttribute('data-at'), box: Math.round(r.box), text: Math.round(r.text) }));
+    })()`);
+    rows.forEach(r => {
+      if (r.box < 0) return;
+      const lead = (r.text < 0 ? 4500 : r.text) - r.box;
+      seen.push(lead);
+      if (lead > T.syncMs) bad.push(`slide ${k + 1} "${r.name}": the box shows ${lead} ms before its words`);
+    });
+  }
+  check('sync', !bad.length, bad.length ? bad.slice(0, 4).join(' | ') + ' (callouts must wait for the slide\'s hold, anchor.js)' : `${seen.length} callouts on ${ks.length} pages come in with their words (box leads by at most ${Math.max(0, ...seen)} ms)`, Date.now() - t0);
+}
+
+// focus: the words and the scene answer the pointer (stage.js focus). On up to 4 pages with linked elements, every step shown,
+// with real mouse events: the pointer on each element focuses it and its cues take its values (a chart row also becomes the
+// current row); the pointer on its point in the scene (when nothing of the page covers the point) focuses the same element;
+// a click pins the first one through hovering elsewhere, and a click on nothing lets it go.
+async function focusCheck(meta) {
+  const t0 = Date.now(), bad = [], mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
+  const ks = (await js(`deck.slides.map((s, k) => s.querySelector('.d3-linked, [data-cue], table[data-chart]') ? k : -1).filter(k => k >= 0)`)).slice(0, 4);
+  if (!ks.length) return check('focus', 'skip', 'no data-cue or data-chart in this deck', Date.now() - t0);
+  let els = 0, pts = 0, covered = 0;
+  const state = () => js(`({ f: __3deck.links().filter(l => l.focus).map(l => l.i)[0] ?? -1, t: __3deck.cues().target })`);
+  const cur = () => js(`[...deck.slides[deck.index()].querySelectorAll('.d3-mk.cur')].map(m => [...m._tr.parentNode.children].indexOf(m._tr) + ':' + m._tr.parentNode.tagName)[0] || ''`);
+  for (const k of ks) {
+    await mouse('mouseMoved', 1, 1);
+    await js(`deck.go(${k})`); await settle(400);
+    await js(`(async () => { const sl = deck.slides[${k}]; while (sl._s < sl._max) { deck.next(); await new Promise(r => setTimeout(r, 120)); } })()`);
+    await sleep(1600);
+    const L = (await js('__3deck.links()')).slice(0, 6), where = l => `slide ${k + 1} "${l.text.slice(0, 24)}"`;
+    if (!L.length) { bad.push(`slide ${k + 1}: data-cue names nothing the scene knows, so nothing on it can be pointed at`); continue; }
+    for (const l of L) {
+      if (!l.hit) { bad.push(`${where(l)}: the pointer cannot reach it (something of the page lies over it)`); continue; }
+      await mouse('mouseMoved', l.hit[0], l.hit[1]); await sleep(160); els++;
+      const s = await state();
+      if (s.f !== l.i) { bad.push(`${where(l)}: pointing at it focuses ${s.f < 0 ? 'nothing' : 'linked element ' + s.f}`); continue; }
+      for (const t of l.cue.trim().split(/\s+/).filter(Boolean)) {
+        const m = /^([\w.-]+)(?::(-?\d*\.?\d+))?$/.exec(t); if (!m) continue;
+        const v = m[2] == null ? 1 : +m[2], got = s.t[m[1]], beacon = !(await js(`__3deck.cues().cues.includes(${JSON.stringify(m[1])})`));
+        const want = beacon ? Math.max(0, Math.min(1, v)) : v;
+        if (got == null || Math.abs(got - want) > 1e-6) bad.push(`${where(l)}: focused, but cue "${m[1]}" aims at ${got} instead of ${want}`);
+      }
+      if (l.tag === 'tr' && !(await cur())) bad.push(`${where(l)}: focused, but its chart row is not the current one`);
+    }
+    for (const l of L.filter(l => l.pick)) {
+      if (l.under !== 'scene') { covered++; continue; }
+      await mouse('mouseMoved', l.pick[0], l.pick[1]); await sleep(160); pts++;
+      const s = await state();
+      if (s.f !== l.i) bad.push(`${where(l)}: pointing at its place in the scene (${l.pick[0]}, ${l.pick[1]}) focuses ${s.f < 0 ? 'nothing' : 'linked element ' + s.f}`);
+    }
+    // click: pin the first reachable element, wander off (to another one, then to nothing), it stays; a click on nothing lets go
+    const a = L.find(l => l.hit), b = L.find(l => l.hit && l !== a);
+    if (a) {
+      await mouse('mouseMoved', a.hit[0], a.hit[1]); await mouse('mousePressed', a.hit[0], a.hit[1]); await mouse('mouseReleased', a.hit[0], a.hit[1]); await sleep(120);
+      if (b) { await mouse('mouseMoved', b.hit[0], b.hit[1]); await sleep(160); if ((await state()).f !== b.i) bad.push(`slide ${k + 1}: with one element pinned, pointing at another does not show it`); }
+      await mouse('mouseMoved', 1, 1); await sleep(160);
+      if ((await state()).f !== a.i) bad.push(`${where(a)}: a click does not pin it (the focus goes when the pointer leaves)`);
+      await mouse('mousePressed', 1, 1); await mouse('mouseReleased', 1, 1); await sleep(160);
+      if ((await state()).f !== -1) bad.push(`slide ${k + 1}: a click on nothing does not let the pinned focus go`);
+    }
+  }
+  await mouse('mouseMoved', 1, 1);
+  check('focus', !bad.length, bad.length ? bad.slice(0, 5).join(' | ') : `${els} linked elements and ${pts} scene points on ${ks.length} pages answer the pointer; click pins and lets go${covered ? ` (${covered} points lie under the page's own words, reached from the words only)` : ''}`, Date.now() - t0);
 }
 
 // depth: z-fighting. Two faces at (nearly) the same place fight for the same depth; which one wins changes with the tiniest

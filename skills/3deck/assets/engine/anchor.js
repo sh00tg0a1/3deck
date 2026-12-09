@@ -735,6 +735,18 @@
     var MASKM = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, depthWrite: true, depthTest: true, blending: THREE.CustomBlending,
       blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    // How far an element paints past its own box (box-shadow: a paper sheet's margin, its edge line, a drop shadow), in
+    // element px per side. Whatever stands in front of a carrier must cover that paint too, or the sheet's edge shows over
+    // a post or a sign that hides the words.
+    var paintOut = function (el) {
+      var o = { l: 0, r: 0, t: 0, b: 0 }, bs = getComputedStyle(el).boxShadow;
+      if (bs && bs !== 'none') bs.replace(/rgba?\([^)]*\)|#[0-9a-f]+|[a-z-]+\([^)]*\)/gi, '').split(',').forEach(function (sh) {
+        if (/inset/.test(sh)) return;
+        var n = (sh.match(/-?[\d.]+px/g) || []).map(parseFloat), x = n[0] || 0, y = n[1] || 0, e = (n[2] || 0) + (n[3] || 0);
+        o.l = Math.max(o.l, e - x); o.r = Math.max(o.r, e + x); o.t = Math.max(o.t, e - y); o.b = Math.max(o.b, e + y);
+      });
+      return o;
+    };
     var place = function (it, W, H, sr, k, dt, snap, amb) {
       var el = it.el, s = it.s, ew = el.offsetWidth, eh = el.offsetHeight, pos = layoutPos(el);
       var g = geom(s), bb = g.bb;
@@ -744,15 +756,23 @@
       var wk = Math.min(it.sz.ww * (1 - 2 * MARGIN) / ext.ex, it.sz.hw * (1 - 2 * MARGIN) / ext.ey, it.kcap);
       var hx = ext.ex * wk / (2 * g.sx), hy = ext.ey * wk / (2 * g.sy), cx0 = (bb[0] + bb[2]) / 2, cy0 = (bb[1] + bb[3]) / 2;
       var lx = [cx0 - hx, cx0 + hx, cx0 + hx, cx0 - hx], ly = [cy0 + hy, cy0 + hy, cy0 - hy, cy0 - hy], q = [], i, behind = false;
-      // the occlusion mask: the content's rectangle on the face (drawn only in the occlusion pass, see below)
+      // the occlusion mask: everything the element paints on the face, its sheet and shadow included (drawn only in the
+      // occlusion pass, see below)
+      if (it.outKey !== el.className) { it.outKey = el.className; it.out = paintOut(el); }
+      var po = it.out, ux = 2 * hx / ext.ex, uy = 2 * hy / ext.ey;
+      var mx0 = cx0 - hx + (Math.min(ext.x0, -po.l) - ext.x0) * ux, mx1 = cx0 - hx + (Math.max(ext.x0 + ext.ex, ew + po.r) - ext.x0) * ux;
+      var my1 = cy0 + hy - (Math.min(ext.y0, -po.t) - ext.y0) * uy, my0 = cy0 + hy - (Math.max(ext.y0 + ext.ey, eh + po.b) - ext.y0) * uy;
       if (!it.mask) { it.mask = new THREE.Mesh(MASKG, MASKM); it.mask.visible = false; it.mask.frustumCulled = false; it.mask.userData.d3mask = true; it.mask.layers.set(MASKL); }
       if (it.mask.parent !== g.F) g.F.add(it.mask);
-      it.mask.position.set(cx0, cy0, g.z1 || 0); it.mask.scale.set(2 * hx || 1e-4, 2 * hy || 1e-4, 1);
-      for (i = 0; i < 4; i++) {
-        var cx = m[0] * lx[i] + m[4] * ly[i] + m[12], cy = m[1] * lx[i] + m[5] * ly[i] + m[13], cw = m[3] * lx[i] + m[7] * ly[i] + m[15];
+      it.mask.position.set((mx0 + mx1) / 2, (my0 + my1) / 2, g.z1 || 0); it.mask.scale.set((mx1 - mx0) || 1e-4, (my1 - my0) || 1e-4, 1);
+      var proj = function (x, y, out) {
+        var cx = m[0] * x + m[4] * y + m[12], cy = m[1] * x + m[5] * y + m[13], cw = m[3] * x + m[7] * y + m[15];
         if (cw <= cam.near) behind = true;
-        q.push((cx / cw * 0.5 + 0.5) * W, (0.5 - cy / cw * 0.5) * H);
-      }
+        out.push((cx / cw * 0.5 + 0.5) * W, (0.5 - cy / cw * 0.5) * H);
+      };
+      for (i = 0; i < 4; i++) proj(lx[i], ly[i], q);
+      var occ = [];
+      [[mx0, my1], [mx1, my1], [mx1, my0], [mx0, my0]].forEach(function (c) { proj(c[0], c[1], occ); });
       var T = null;
       if (!behind && ew && eh && pos) {
         var Hs = squareToQuad(q);
@@ -762,7 +782,7 @@
           T = mul3(mul3(A, Hs), [1 / ext.ex, 0, -ext.x0 / ext.ex, 0, 1 / ext.ey, -ext.y0 / ext.ey, 0, 0, 1]);
         }
       }
-      var alpha = 0, rv = rvOf(s), info = it.info = { quad: q, behind: behind, cos: 0, size: 0, alpha: 0, rv: rv, amb: amb };
+      var alpha = 0, rv = rvOf(s), info = it.info = { quad: q, occ: occ, behind: behind, cos: 0, size: 0, alpha: 0, rv: rv, amb: amb };
       if (T) {
         var vx = cam.position.x - C.x, vy = cam.position.y - C.y, vz = cam.position.z - C.z, dist = Math.hypot(vx, vy, vz) || 1;
         var cos = (N.x * vx + N.y * vy + N.z * vz) / dist;
@@ -910,7 +930,12 @@
         grp.forEach(function (c, ci) {
           var el = c.el, P = prj[ci], info = c.info = { alpha: 0, behind: !P };
           // a slide that is leaving: its labels fade and their leaders draw back to the pin
-          var step = !c.slide.classList.contains('active') ? 0 : el.hasAttribute('data-step') ? (el.classList.contains('shown') ? 1 : 0) : 1;
+          // an arriving slide's callouts wait for its hold, in reading order like its words (runtime.css --t), so a box never
+          // shows empty while the camera is still flying; a step pressed later starts at once (its --si is 0)
+          var st = el.hasAttribute('data-step'), gate = 0;
+          if (c.slide._enterAt && !document.documentElement.classList.contains('d3-still'))
+            gate = c.slide._enterAt + 70 * (+el.style.getPropertyValue(st ? '--si' : '--i') || 0);
+          var step = !c.slide.classList.contains('active') || performance.now() < gate ? 0 : st ? (el.classList.contains('shown') ? 1 : 0) : 1;
           if (snap) c.sm = step; else c.sm += (step - c.sm) * Math.min(1, dt * 7);
           if (!P) { c.g.setAttribute('opacity', '0'); el.style.opacity = '0'; el.style.visibility = 'hidden'; return; }
           var pos = layoutPos(el) || [0, 0], best = pick[ci];
@@ -1016,7 +1041,7 @@
       if (!vis.length) return;
       var x0 = Wd, y0 = Hd, x1 = 0, y1 = 0;
       vis.forEach(function (it) {
-        var q = it.info.quad;
+        var q = it.info.occ || it.info.quad;
         for (var i = 0; i < 8; i += 2) { x0 = Math.min(x0, q[i] * pr); x1 = Math.max(x1, q[i] * pr); y0 = Math.min(y0, q[i + 1] * pr); y1 = Math.max(y1, q[i + 1] * pr); }
       });
       x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(Wd, Math.ceil(x1) + 2); y1 = Math.min(Hd, Math.ceil(y1) + 2);
@@ -1044,7 +1069,7 @@
       // The clip is drawn 2 px inside the mask: along the mask's own edge the 3D pass leaves a ragged line of whatever lies
       // behind the face, which over a board is the board but over the sky or the ground shows as a dotted frame.
       vis.forEach(function (it) {
-        var q = it.info.quad, mx = (q[0] + q[2] + q[4] + q[6]) / 4, my = (q[1] + q[3] + q[5] + q[7]) / 4;
+        var q = it.info.occ || it.info.quad, mx = (q[0] + q[2] + q[4] + q[6]) / 4, my = (q[1] + q[3] + q[5] + q[7]) / 4;
         for (var i = 0; i < 8; i += 2) {
           var dx = mx - q[i], dy = my - q[i + 1], dl = Math.hypot(dx, dy) || 1, ix = (q[i] + dx / dl * 2.8) * pr, iy = (q[i + 1] + dy / dl * 2.8) * pr;
           if (i) fgx.lineTo(ix, iy); else fgx.moveTo(ix, iy);

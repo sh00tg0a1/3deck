@@ -260,7 +260,7 @@ if (api.point) {
 | --- | --- |
 | `target` | A `Vector3` (world space) or an `Object3D` (the pin follows it, also while it moves) |
 | `at` | With an object: `[x, y, z]` in its local space (default: its origin) |
-| `r` | How big the pinned thing is, in world units (default 0.6). It sets how close the camera comes |
+| `r` | How big the pinned thing is, in world units (default 0.6). It sets how close the camera comes, and how far from the point the pointer still picks it (at least 28 px on screen) |
 
 For a slide whose `data-at` elements point at these:
 - **Camera.** The engine frames all the slide's points with room for the labels, in the band below the slide's title (each point and its `r` within 60% of that band's half-height and of half the width), `fx` 0.5. The angle comes from your `view(at)` (its `yaw` and `pitch`); the target and distance are the engine's. `at.points` lists the point names and `at.frame` is their bounding sphere `{x, y, z, r}`, so `view` may use them. The view carries that sphere as `subject`.

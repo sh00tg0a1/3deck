@@ -11,7 +11,8 @@
  *   share           a ring, one arc per row (first value column), with the category and the cell's text beside it
  *
  * A row with data-step appears with that step: its bar rises, its stretch of line draws, its arc sweeps. The latest
- * revealed row is the current one (bright); the rest dim a little. data-color on a row (share) or a header cell (bar,
+ * revealed row is the current one (bright); the rest dim a little. A row the pointer focuses (hover or click; stage.js) is
+ * the current one while it is focused. data-color on a row (share) or a header cell (bar,
  * line) sets that mark's colour; otherwise colours come from --d3-c0..--d3-c5 (accent, accent2, dim and their tints).
  * data-h on the table sets the chart's height in px (default: 0.55 of its width, at most 320).
  *
@@ -100,7 +101,9 @@
     var svg = el('svg', { width: w, height: h, viewBox: '0 0 ' + w + ' ' + h, 'data-3deck': '', 'aria-hidden': 'true', class: 'd3-chart-svg' });
     c.svg = svg; c.marks = [];
     var d = c.d, rows = d.rows, ns = d.series.length;
-    var mark = function (row, node, i) { node.classList.add('d3-mk'); node.style.setProperty('--ci', i); c.marks.push({ tr: row.tr, n: node }); return node; };
+    // each row's hit area: its column (bar, line) or its legend line (share), so the pointer finds the row anywhere in it
+    var hit = function (g, x, y, hw, hh) { var r = el('rect', { x: x, y: y, width: Math.max(1, hw), height: Math.max(1, hh), class: 'd3-hit' }); g.insertBefore(r, g.firstChild); };
+    var mark = function (row, node, i) { node.classList.add('d3-mk'); node._tr = row.tr; node.style.setProperty('--ci', i); c.marks.push({ tr: row.tr, n: node }); return node; };
 
     if (c.kind === 'share') {
       var tot = rows.reduce(function (a, r) { return a + r.vals[0].v; }, 0) || 1;
@@ -117,6 +120,7 @@
         el('rect', { x: lx, y: y - 7, width: 14, height: 14, rx: 3, style: 'fill:' + colorOf(i, r.color) }, g);
         txt(r.label, { x: lx + 24, y: y, class: 'd3-lab', 'dominant-baseline': 'central' }, g);
         txt(r.vals[0].t, { x: w - 4, y: y, class: 'd3-val', 'text-anchor': 'end', 'dominant-baseline': 'central' }, g);
+        hit(g, lx - 6, y - lh / 2, w - lx + 6, lh);
         mark(r, g, i);
       });
     } else {
@@ -148,6 +152,7 @@
             b.classList.add('d3-bar');
             txt(v.t, { x: x + bw / 2, y: y0 - bh - 10, class: 'd3-val', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g);
           });
+          hit(g, pad + slot * i, top, slot, h - top);
           mark(r, g, i);
         });
       } else {
@@ -162,6 +167,7 @@
             el('circle', { cx: px(i), cy: py(v.v), r: 5, style: 'fill:' + colorOf(j, d.series[j].color), class: 'd3-dot' }, g);
             txt(v.t, { x: px(i), y: py(v.v) - 16, class: 'd3-val', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g);
           });
+          hit(g, pad + slot * i, top, slot, h - top);
           mark(r, g, i);
         });
       }
@@ -181,6 +187,8 @@
       m.n.classList.toggle('on', on);
       if (on && st && (m.tr._step || 0) >= best) { best = m.tr._step || 0; cur = m; }
     });
+    // a row the pointer focuses (stage.js: hover or click, .d3-focus) is the current one while it is focused
+    c.marks.forEach(function (m) { if (m.n.classList.contains('on') && m.tr.classList.contains('d3-focus')) cur = m; });
     c.wrap.classList.toggle('d3-has-cur', !!cur);
     c.marks.forEach(function (m) { m.n.classList.toggle('cur', m === cur); });
   };
@@ -207,7 +215,7 @@
   });
   charts.forEach(function (c) {
     if (c.sl) watch.observe(c.sl, { attributes: true, attributeFilter: ['class'] });
-    [].slice.call(c.tb.querySelectorAll('tr[data-step]')).concat(c.gates).forEach(function (tr) { watch.observe(tr, { attributes: true, attributeFilter: ['class'] }); });
+    [].slice.call(c.tb.querySelectorAll('tr')).concat(c.gates).forEach(function (tr) { watch.observe(tr, { attributes: true, attributeFilter: ['class'] }); });
   });
 
   // verify.mjs: what each chart drew

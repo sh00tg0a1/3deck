@@ -218,7 +218,7 @@ node scripts/outline.mjs <flat.html> --init 3deck.json
        </div>
      </section>
      ```
-   - **图表和联动**（两种方式都适用）：给表格加 `data-chart`，给元素加 `data-cue`；都是结构，不是文字（`references/deck-format.md`）。新隐喻用 `api.cue` 注册自己的联动（`references/scene-contract.md`）。样张里把一张图表页和一张联动页逐步按一遍，每一步都看。
+   - **图表和联动**（两种方式都适用）：给表格加 `data-chart`，给元素加 `data-cue`；都是结构，不是文字（`references/deck-format.md`）。新隐喻用 `api.cue` 注册自己的联动（`references/scene-contract.md`）。样张里把一张图表页和一张联动页逐步按一遍，每一步都看，再用鼠标指一指联动的行和物件：每个都会回应（悬停，点击钉住）。
    - **使用 `"text": "float"`：** 在几页读起来自然的页面上提供锚点。合适的候选：
      - 引文或原则 → 书或画
      - 计划或清单 → 白板

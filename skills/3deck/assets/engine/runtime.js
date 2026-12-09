@@ -264,6 +264,7 @@
     clearTimeout(sl._lt);
     sl.classList.remove('leaving', 'active');
     sl.style.setProperty('--hold', hold + 'ms');
+    sl._enterAt = performance.now() + hold;   // when the slide's words start to come in (anchor.js holds its callouts until then)
     sl.style.setProperty('--sd', hold + 'ms');
     sl.classList.toggle('d3-rev', rev);
     setStep(sl, showAll ? sl._max : 0);

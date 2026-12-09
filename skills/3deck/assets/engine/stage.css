@@ -24,3 +24,8 @@ html.d3.no3d body {
 #d3-rail i.on b { width: 26px; background: var(--d3-accent, #4FD8FF); box-shadow: 0 0 8px var(--d3-accent, #4FD8FF); }
 #d3-rail span { opacity: 0; transform: translateX(4px); transition: opacity .4s, transform .4s; }
 #d3-rail i.on span, body.d3-moving #d3-rail span { opacity: 1; transform: none; }
+
+/* Focus (stage.js): what the pointer can link is a pointer; while one is focused the slide's other linked elements step back.
+   No transition here: the elements' own transitions carry their entrances. */
+html.d3 .slide .d3-linked, html.d3 .d3-chart-svg .d3-mk.on, html.d3.d3-pick, html.d3.d3-pick .slide.active { cursor: pointer; }
+html.d3 .slide.d3-focusing .d3-linked:not(.d3-focus):not(:has(.d3-focus)) { filter: brightness(.62) saturate(.6); }
