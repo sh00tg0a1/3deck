@@ -836,7 +836,8 @@
       var cx = e[0] * PW.x + e[4] * PW.y + e[8] * PW.z + e[12], cy = e[1] * PW.x + e[5] * PW.y + e[9] * PW.z + e[13], cw = e[3] * PW.x + e[7] * PW.y + e[11] * PW.z + e[15];
       if (cw <= cam.near) return null;
       var X = (cx / cw * 0.5 + 0.5) * W, Y = (0.5 - cy / cw * 0.5) * H;
-      return { X: X, Y: Y, x: (X - sr.left) / k, y: (Y - sr.top) / k };
+      // R: how big the pinned thing (its r) is on screen, stage px
+      return { X: X, Y: Y, x: (X - sr.left) / k, y: (Y - sr.top) / k, R: (p.r || 0) * H * 0.5 / (cw * tanH()) / k };
     };
     var overlap = function (a, b) {
       var w = Math.min(a.r, b.r) - Math.max(a.l, b.l), h = Math.min(a.b, b.b) - Math.max(a.t, b.t);
@@ -866,21 +867,25 @@
         // the slide's own title (not one on a carrier) is an obstacle too
         var hd = grp[0].slide.querySelector(':scope > h1, :scope > h2');
         if (hd && hd.offsetWidth) { TR.selectNodeContents(hd); var hr = TR.getBoundingClientRect(); placed.push({ l: (hr.left - sr.left) / k, r: (hr.right - sr.left) / k, t: (hr.top - sr.top) / k, b: (hr.bottom - sr.top) / k }); }
-        var dots = prj.map(function (P) { return P ? { l: P.x - 14, r: P.x + 14, t: P.y - 14, b: P.y + 14 } : null; });
+        // the pinned things are obstacles too, their own label's included: a label sits beside its thing, never on it.
+        // A thing is taken as the square inside its circle (0.8 r), at least the 28 px of the ring
+        var half = function (P) { return Math.max(14, 0.8 * P.R); };
+        var dots = prj.map(function (P) { return P ? { l: P.x - half(P), r: P.x + half(P), t: P.y - half(P), b: P.y + half(P) } : null; });
         // each label: the best of its candidate spots (four sides, each sliding along the object), given the other rects
         var choose = function (c, ci, P, ew, eh, obst, sticky) {
           // data-side is a preference: the other sides cost more, and win only when the preferred one would cover something
           var all = ['right', 'left', 'up', 'down'], sides = c.side ? [c.side].concat(all.filter(function (v) { return v !== c.side; })) : all, best = null;
+          var G = GAP + half(P) - 14;     // the label's near edge stands GAP clear of its thing's edge, not of its centre
           var sy = [], sx = [], t;     // slide in small steps, so a label can stop just clear of its neighbour
           for (t = 0; t <= eh + 20; t += 12) { sy.push(t); if (t) sy.push(-t); }
           for (t = 0; t <= ew / 2; t += 20) { sx.push(t); if (t) sx.push(-t); }
           sides.forEach(function (sd, idx) {
             (sd === 'up' || sd === 'down' ? sx : sy).forEach(function (sh) {
               var x, y;
-              if (sd === 'left') { x = P.x - GAP - ew; y = P.y - eh / 2 + sh; }
-              else if (sd === 'up') { x = P.x - ew / 2 + sh; y = P.y - GAP - eh; }
-              else if (sd === 'down') { x = P.x - ew / 2 + sh; y = P.y + GAP; }
-              else { sd = 'right'; x = P.x + GAP; y = P.y - eh / 2 + sh; }
+              if (sd === 'left') { x = P.x - G - ew; y = P.y - eh / 2 + sh; }
+              else if (sd === 'up') { x = P.x - ew / 2 + sh; y = P.y - G - eh; }
+              else if (sd === 'down') { x = P.x - ew / 2 + sh; y = P.y + G; }
+              else { sd = 'right'; x = P.x + G; y = P.y - eh / 2 + sh; }
               var cx = clamp(x, safe.l, Math.max(safe.l, safe.r - ew)), cy = clamp(y, safe.t, Math.max(safe.t, safe.b - eh));
               var rect = { l: cx, t: cy, r: cx + ew, b: cy + eh };
               // labels keep a clear margin (CALL_M) from each other, the title and surfaces: touching reads as one block
@@ -888,7 +893,7 @@
               // any overlap costs more than sliding a label a long way: a clear spot always wins when there is one
               var hit = 0, near = 0;
               obst.forEach(function (o) { hit += overlap(rect, o); near += overlap(pad, o); });
-              dots.forEach(function (o, j) { if (o && j !== ci) hit += overlap(rect, o); });
+              dots.forEach(function (o) { if (o) hit += overlap(rect, o); });
               var key = sd + sh.toFixed(0);
               var pen = (Math.abs(cx - x) + Math.abs(cy - y)) * 2 + idx * 6 + (c.side && idx ? 150 : 0) + Math.abs(sh) * 0.6 + (hit ? 400 + hit * 2 : 0) + near * 0.05;
               if (sticky && key === c.cur && !hit) pen -= 80;     // keep a clear spot: labels don't hop between near-equal places
@@ -959,7 +964,7 @@
           var ta = alpha * sst(0.35, 1, c.sm);
           var o = ta < 0.004 ? '0' : ta > 0.996 ? '1' : ta.toFixed(3);
           if (o !== c.op) { el.style.opacity = o; c.op = o; el.style.visibility = o === '0' ? 'hidden' : ''; el.style.pointerEvents = ta < 0.3 ? 'none' : ''; }
-          info.X = P.X; info.Y = P.Y; info.x = P.x; info.y = P.y; info.alpha = ta; info.side = best.side; info.rect = rc; info.attach = [ax, ay]; info.k = k;
+          info.X = P.X; info.Y = P.Y; info.x = P.x; info.y = P.y; info.R = P.R * k; info.alpha = ta; info.side = best.side; info.rect = rc; info.attach = [ax, ay]; info.k = k;
         });
       });
     };

@@ -94,8 +94,14 @@
   // recedes. The tilt starts at LEAN_MAX and eases back, in steps, until every line still reads at LEAN_READ px on a 720 px
   // high screen (a line already set smaller than that keeps five sixths of its size). sl._lean = { deg, minPx } is what verify reads.
   var LEAN_MAX = 40, LEAN_MIN = 16, LEAN_READ = 14;
+  // a panel (any background, or a blur behind it) does not lean: a tilted card reads as a skewed shape, not as words lying back
+  var isPanel = function (c) {
+    var cs = getComputedStyle(c), m = (cs.backgroundColor.match(/[\d.]+/g) || []).map(Number);
+    var a = m.length > 3 ? m[3] : m.length === 3 ? 1 : 0, bf = cs.backdropFilter || cs.webkitBackdropFilter || 'none';
+    return a > 0.05 || cs.backgroundImage !== 'none' || bf !== 'none';
+  };
   var leanBlocks = function (sl) {
-    var all = [].slice.call(sl.children).filter(function (c) { return !c.hasAttribute('data-3deck') && !c.classList.contains('foot'); });
+    var all = [].slice.call(sl.children).filter(function (c) { return !c.hasAttribute('data-3deck') && !c.classList.contains('foot') && !isPanel(c); });
     return sl.hasAttribute('data-lean') ? all : all.filter(function (c) { return c.hasAttribute('data-lean'); });
   };
   var lineRects = function (els) {

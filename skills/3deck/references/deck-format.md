@@ -109,6 +109,7 @@ Words that lie back and run away from the eye, like an opening crawl. Use it on 
 - The words tilt back about their last line, so the foot stays where it was written and the rest recedes toward a point above their own middle. They keep their place on the slide (the scene's subject stays clear) and their alignment.
 - On arrival the block slides up along the tilted plane and stops. It never keeps scrolling: people read at their own pace. With motion off it simply appears.
 - The engine picks the tilt: up to 40 degrees, less when the line farthest away would read under 14 px at 720p (a line already set smaller keeps five sixths of its size). A long block therefore leans less. Keep it to a few lines; verify `read` fails a block that cannot lean far enough to show and still read.
+- Words only: a block with a panel behind it (a `.glass` card, any background or backdrop blur) stays upright, because a tilted card reads as a skewed shape, not as words lying back. On a bright scene, where the cover's words need a panel, leave `data-lean` off.
 - Only with the runtime (`html.d3`): the flat deck stays as written.
 
 ## Charts and linkage: `data-chart` and `data-cue`

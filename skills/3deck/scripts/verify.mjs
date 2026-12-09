@@ -626,6 +626,10 @@ async function readCheck(meta, skipped) {
       const hd = sl.querySelector(':scope > h1, :scope > h2'), clash = [];
       if (hd && hd.offsetWidth) { const rg = document.createRange(); rg.selectNodeContents(hd); const hr = box(rg.getBoundingClientRect()); cs.forEach(c => { if (ov(c.r, hr)) clash.push('"' + c.n + '" covers the title'); }); }
       cs.forEach((c, i) => cs.slice(i + 1).forEach(d => { if (ov(c.r, d.r)) clash.push('"' + c.n + '" and "' + d.n + '" overlap'); }));
+      // a callout over a pinned thing (its own or another's): the thing's circle (its r on screen), the square inside it
+      const pins = (__3deckAnchor.calls ? __3deckAnchor.calls() : []).filter(c => c.k === ${k} && c.info && c.info.alpha > 0.5 && c.info.R != null)
+        .map(c => { const h = Math.max(14, 0.8 * c.info.R) - 4; return { n: c.name, r: { l: c.info.X - h, r: c.info.X + h, t: c.info.Y - h, b: c.info.Y + h } }; });
+      cs.forEach(c => pins.forEach(p => { if (ov(c.r, p.r)) clash.push('"' + c.n + '" covers ' + (p.n === c.n ? 'its own pinned thing' : 'the thing pinned by "' + p.n + '"')); }));
       return { items: ${ALL}.filter(i => i.k === ${k}), clash };
     })()`).then(r => { for (const c of r.clash) bad.push(`slide ${k + 1}: callout ${c}; shorten the labels, give one a data-side, or let the view stand back so the pins spread out`); return r.items; });
     for (const it of items.filter(i => i.kind === 'surface' && i.alpha > 0.5)) {
@@ -644,7 +648,7 @@ async function readCheck(meta, skipped) {
     for (const it of items) { n++; if (it.eff != null && it.eff < T.readPx) bad.push(`slide ${k + 1}: ${it.kind === 'callout' ? 'the callout at' : 'text on'} "${it.name}" is about ${it.eff} px tall at 1280x720 (limit ${T.readPx}); ${it.kind === 'callout' ? 'raise its font size in the deck' : 'cut the text, or use a bigger surface or the book spread'}`); }
   }
   await js('__3deck.release()');
-  if (doRead) check('read', !bad.length, bad.length ? bad.join(' | ') : `${n} anchored elements and callouts, all text at least ${T.readPx} px, no callout over another or over the title${leanNote}`, Date.now() - t0);
+  if (doRead) check('read', !bad.length, bad.length ? bad.join(' | ') : `${n} anchored elements and callouts, all text at least ${T.readPx} px, no callout over another, the title or a pinned thing${leanNote}`, Date.now() - t0);
   if (doCar) check('carrier', cinfo.length ? !cbad.length : 'skip', cbad.length ? cbad.join(' | ') : cinfo.length ? `${cinfo.length} carrier pages shot in their surroundings, nothing in front of the words (words cover: ${cinfo.join(', ')})` : 'no page on a carrier (data-on) in this deck', Date.now() - t0);
 }
 
