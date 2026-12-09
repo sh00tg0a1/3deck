@@ -67,7 +67,16 @@ for (let k = 0; k < 100 && !port; k++) {
   try { port = +fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {}
 }
 // Chrome is never left running: not when verify is stopped (Ctrl-C, a tool's timeout) and not when it stalls
-const cleanup = () => { try { chrome.kill('SIGKILL'); } catch {} try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} };
+// Chrome keeps writing its profile for a moment after the kill, so a plain delete fails with ENOTEMPTY and every run
+// would leave ~16 MB in the temp dir; wait for the exit, then delete with retries
+const rmProfile = () => { try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }); } catch {} };
+const cleanup = () => { try { chrome.kill('SIGKILL'); } catch {} rmProfile(); };
+const closeChrome = () => new Promise(res => {
+  if (chrome.exitCode !== null || chrome.signalCode) { rmProfile(); return res(); }
+  const t = setTimeout(() => { rmProfile(); res(); }, 3000);
+  chrome.once('exit', () => { clearTimeout(t); rmProfile(); res(); });
+  try { chrome.kill('SIGKILL'); } catch {}
+});
 process.on('exit', cleanup);
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { console.error(`verify: stopped (${sig})`); cleanup(); process.exit(130); });
 if (!port) { console.error('verify: Chrome did not start' + (headed ? ' (--headed needs a display; run it on the presenting machine)' : '')); cleanup(); process.exit(2); }
@@ -690,6 +699,6 @@ try {
 } finally {
   if (notes.size) { console.log('\nengine notes (not failures; worth fixing):'); for (const n of notes) console.log('  ' + n); }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ built, source, results, notes: [...notes] }, null, 2));
-  ws.close(); cleanup();
+  ws.close(); await closeChrome();
 }
 process.exit(results.some(r => !r.ok) ? 1 : 0);
