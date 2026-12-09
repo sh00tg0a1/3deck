@@ -104,8 +104,9 @@ html.d3 :is(.d3-skin-sky, .d3-skin-floor) > * { width: fit-content !important; m
 html.d3 :is(.d3-skin-sky, .d3-skin-floor) :is(ul, ol) { text-align: left; }
 
 /* ---------- data-at ---------- */
-/* a compact label. :where() keeps this at zero specificity: any style the author gives the element wins */
-html.d3 :where(.d3-call) {
+/* a compact label. :where() around the whole selector keeps it at zero specificity: any style the author gives the element
+   wins (with html.d3 outside it, a plain .glass lost to this background) */
+:where(html.d3 .d3-call) {
   background: rgba(6, 12, 20, .62); border: 1px solid color-mix(in srgb, var(--d3-accent, #4FD8FF) 35%, transparent); border-radius: 8px;
   padding: 8px 12px; box-sizing: border-box; width: max-content; max-width: 300px;
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);

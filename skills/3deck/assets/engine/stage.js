@@ -618,17 +618,18 @@
   // A move that would need more than CMF.maxDur at the comfort limits does not fly: the picture fades to the background
   // (250 ms), jumps, and fades in (350 ms) with a small push-in.
   var DIS = 250 / CMF.dissolveMs;
+  var disPath = function (x, y, t) {
+    if (t < DIS) return x;
+    var r = Object.assign({}, y), u = (t - DIS) / (1 - DIS);
+    r.d = y.d * (1 + 0.04 * (1 - u) * (1 - u));
+    return r;
+  };
   var goTo = function (k, dur, dis) {
     var b = norm(S.view(at[k]));
     var a = cur.base || cur;
     canvas.style.opacity = '';
     if (!motion || !dur) { job = null; prog = 1; apply(b); dirty = true; return 0; }
-    var path = dis ? function (x, y, t) {
-      if (t < DIS) return x;
-      var r = Object.assign({}, y), u = (t - DIS) / (1 - DIS);
-      r.d = y.d * (1 + 0.04 * (1 - u) * (1 - u));
-      return r;
-    } : pathOf();
+    var path = dis ? disPath : pathOf();
     job = { a: a, b: b, t0: performance.now(), dur: dur, path: path, dis: !!dis }; prog = 0;
     return dur;
   };
@@ -822,6 +823,9 @@
     seek: function (from, to, t) {
       var a = norm(S.view(at[from])), b = norm(S.view(at[to]));
       var path = S.travel ? function (x, y, u) { return S.travel(x, y, u, travel) || travel(x, y, u); } : travel;
+      // a move too far to fly dissolves when played (see goTo): the camera jumps and never shows the space between, so the
+      // frozen frame jumps too; a check that sampled the flight would judge a path nobody sees
+      if (from !== to && moveDur(a, b).dur == null) path = disPath;
       job = null; prog = t; frozen = norm(path(a, b, t)); dirty = true; shadeAt = -1;
       return durFor(a, b);
     },
