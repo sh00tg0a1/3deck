@@ -28,6 +28,8 @@
   .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
   .cover, .end { display: flex; flex-direction: column; justify-content: center; }
   .cover h1, .end h1 { font-size: 64px; }
+  .cover, .end { justify-content: flex-start; }
+  [data-at^="say."] { width: 320px; box-sizing: border-box; }
   .title { align-self: flex-start; padding: 34px 44px 38px; max-width: 700px; }
   .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
   .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
@@ -59,7 +61,7 @@
 <body>
 <div id="stage">
 
-  <section class="slide cover" data-lean data-name="封面">
+  <section class="slide cover" data-name="封面">
     <div class="glass title">
       <p class="kicker">3DECK 使用教程</p>
       <h1>把幻灯片放进 3D 世界</h1>
@@ -127,9 +129,9 @@
   <section class="slide" data-cue="walk:4 clear:3" data-chapter="开场">
     <h2>说一句话开始</h2>
     <div class="cols c3">
-      <div class="glass card" data-at="say.a"><h3>有一份 HTML 幻灯片</h3><p class="say">「用 3deck 把 slides/q3-review.html 做成 3D 版。」</p></div>
-      <div class="glass card" data-at="say.b"><h3>有一份 PPT</h3><p class="say">「用 3deck 把 talk.pptx 做成 3D 演示，文字一个字都不要改。」</p></div>
-      <div class="glass card" data-at="say.c"><h3>只有大纲</h3><p class="say">「这是我的大纲，先写成幻灯片，再放进一个贴合主题的 3D 场景。」</p></div>
+      <div class="glass card" data-at="say.a" data-side="up"><h3>有一份 HTML 幻灯片</h3><p class="say">「用 3deck 把 slides/q3-review.html 做成 3D 版。」</p></div>
+      <div class="glass card" data-at="say.b" data-side="up"><h3>有一份 PPT</h3><p class="say">「用 3deck 把 talk.pptx 做成 3D 演示，文字一个字都不要改。」</p></div>
+      <div class="glass card" data-at="say.c" data-side="up"><h3>只有大纲</h3><p class="say">「这是我的大纲，先写成幻灯片，再放进一个贴合主题的 3D 场景。」</p></div>
     </div>
     <div class="foot">04 开场</div>
   </section>
@@ -197,7 +199,7 @@
     <div class="foot">07 放映</div>
   </section>
 
-  <section class="slide end" data-lean data-cue="walk:7 clear:7" data-name="结尾">
+  <section class="slide end" data-cue="walk:7 clear:7 party:1" data-name="结尾">
     <div class="glass title">
       <h1>下次接着做</h1>
       <p class="lead narrow">答案都存在材料旁边的 3deck.json 里。说「接着做 3D 版」，就从上次那一步继续。</p>

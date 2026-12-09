@@ -28,6 +28,8 @@
   .tag { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); margin-right: 8px; }
   .cover, .end { display: flex; flex-direction: column; justify-content: center; }
   .cover h1, .end h1 { font-size: 64px; }
+  .cover, .end { justify-content: flex-start; }
+  [data-at^="say."] { width: 320px; box-sizing: border-box; }
   .title { align-self: flex-start; padding: 34px 44px 38px; max-width: 700px; }
   .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
   .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 20px; border-bottom: 1px solid var(--line); }
@@ -59,7 +61,7 @@
 <body>
 <div id="stage">
 
-  <section class="slide cover" data-lean data-name="Cover">
+  <section class="slide cover" data-name="Cover">
     <div class="glass title">
       <p class="kicker">3DECK TUTORIAL</p>
       <h1>Put your slides inside a 3D world</h1>
@@ -127,9 +129,9 @@
   <section class="slide" data-cue="walk:4 clear:3" data-chapter="Start">
     <h2>Start with one sentence</h2>
     <div class="cols c3">
-      <div class="glass card" data-at="say.a"><h3>You have HTML slides</h3><p class="say">“Use 3deck to turn slides/q3-review.html into a 3D version.”</p></div>
-      <div class="glass card" data-at="say.b"><h3>You have a PPT</h3><p class="say">“Use 3deck to make talk.pptx a 3D presentation. Don't change a single word.”</p></div>
-      <div class="glass card" data-at="say.c"><h3>You only have an outline</h3><p class="say">“Here is my outline. Write the slides first, then put them in a 3D scene that suits the topic.”</p></div>
+      <div class="glass card" data-at="say.a" data-side="up"><h3>You have HTML slides</h3><p class="say">“Use 3deck to turn slides/q3-review.html into a 3D version.”</p></div>
+      <div class="glass card" data-at="say.b" data-side="up"><h3>You have a PPT</h3><p class="say">“Use 3deck to make talk.pptx a 3D presentation. Don't change a single word.”</p></div>
+      <div class="glass card" data-at="say.c" data-side="up"><h3>You only have an outline</h3><p class="say">“Here is my outline. Write the slides first, then put them in a 3D scene that suits the topic.”</p></div>
     </div>
     <div class="foot">04 Start</div>
   </section>
@@ -197,7 +199,7 @@
     <div class="foot">07 Present</div>
   </section>
 
-  <section class="slide end" data-lean data-cue="walk:7 clear:7" data-name="End">
+  <section class="slide end" data-cue="walk:7 clear:7 party:1" data-name="End">
     <div class="glass title">
       <h1>Pick up where you left off</h1>
       <p class="lead narrow">Every answer is saved in 3deck.json next to your material. Say “continue the 3D version” and the wizard resumes from the last step.</p>

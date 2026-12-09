@@ -3,7 +3,7 @@
  * Two kinds of place:
  *   the map     a small island seen from above: a path of tiles from a start cottage through one numbered pad per zone,
  *               a little icon of each level beside its pad, a river with a bridge, trees and hills. The mascot (the
- *               3deck logo, three cards stepping back, on two legs, with a flag) walks the path.
+ *               3deck logo, three cards stepping back, with a flag) drives a small open car along the path.
  *   the levels  one island of its own per zone, far away across the sea, where that zone's pages are shown. Moving
  *               between the map and a level is far, so the engine dissolves: entering a level switches the scene.
  * A zone's first page is its map page (slot 0): the camera looks down on the whole map, framed toward that pad.
@@ -17,18 +17,22 @@
  *   river  a river with seven stepping stones; on the far bank a tree and a blank sign (two pages)
  *   gate   an arch with five lamps on its lintel, a notice board under it
  *   stage  an open-air stage with a big screen, benches with an audience, and the goal flag
+ * Each level has the car parked at its entrance.
  *
  * Surfaces (data-on): fork.board, hut.board, gate.board, stage.screen
- * Points (data-at, or data-cue to light a beacon): camp.power, camp.screen, say.a, say.b, say.c,
+ * Points (data-at, or data-cue to light a beacon): camp.power, camp.screen, say.a, say.b, say.c (above each head),
  *   river.stones (pinned at the first stone; the row runs on to the right), far.tree, far.sign, lamp1 … lamp5
  * Cues:
- *   walk  0..N   where the mascot stands on the map: 0 the start, k the k-th pad; it walks the path between (0 = start, as built)
+ *   walk  0..N   where the car stands on the map: 0 the start, k the k-th pad; it drives the path between, nose along the
+ *                road, and backs up when going back (0 = start, as built)
  *   clear 0..N   levels done: a flag rises on every pad up to this one (0 = no flags, as built)
  *   steps 0..7   the stepping stones light up one by one (0 = all plain, as built)
+ *   party 0..1   fireworks over the map, for the end (0 = none, as built)
  *
  * Colours are written as seen on screen: the output stays linear (like the toon scene). Toon shading with a stepped
- * ramp and a screen-space outline hull. Motion: the goal flag sways (api.motion.sway); the mascot moves only with
- * the walk cue (tagged d3motion 'cue').
+ * ramp and a screen-space outline hull. Motion: the goal flag sways (api.motion.sway); the car moves only with
+ * the walk cue, the fireworks only with the party cue (both tagged d3motion 'cue'; the fireworks run on api.motion.each).
+ * The fireworks: one burst at a time, each burst every 3.4 s, so nothing blinks faster than once every 3 s.
  */
 window.D3SCENE = function (THREE, api) {
   var S = api.scene, K = api.kit, M = api.motion;
@@ -41,7 +45,7 @@ window.D3SCENE = function (THREE, api) {
     ink: 0x283048, grass: 0x8cc66a, grassD: 0x79b35c, sand: 0xe8d29c, cliff: 0xc9a777, sea: 0x2f74a8, river: 0x63b8e6,
     tile: 0xf3e2b3, pad: 0xe36a52, padTop: 0xfff3da, white: 0xf7f3ea, wood: 0xb47e52, woodD: 0x86603f, roof: 0xc75b48,
     roof2: 0x4e9fa3, cream: 0xf3e6c8, stone: 0xb9b6ad, stoneD: 0x8e8c86, leaf: 0x5ea24f, leafL: 0x86c46a, orange: 0xf0a04b,
-    flag: 0x3fbf7f, goal: 0xf2c94c, dark: 0x3a3f4f, lamp: 0xffe07a, card1: 0x46c8ee, card2: 0x3fd6a2, card3: 0xa8b8cc
+    flag: 0x3fbf7f, goal: 0xf2c94c, dark: 0x3a3f4f, lamp: 0xffe07a, card1: 0x46c8ee, card2: 0x3fd6a2, card3: 0xa8b8cc, car: 0xf5c443
   };
 
   // ---------- light, sky, toon materials ----------
@@ -155,8 +159,8 @@ window.D3SCENE = function (THREE, api) {
   sea.rotation.x = -PI / 2; sea.position.set(2500, -0.6, 0);
   S.add(sea);
 
-  // ---------- the mascot: the 3deck logo on two legs, with a flag ----------
-  var mascot = function (s) {
+  // ---------- the mascot: the 3deck logo, with a flag; on two legs, or seated (no legs) ----------
+  var mascot = function (s, seated) {
     var g = new THREE.Group(), body = new THREE.Group(), B = new Builder();
     [[0.44, 0.52, -0.48, C.card3], [0.22, 0.26, -0.24, C.card2], [0, 0, 0, C.card1]].forEach(function (c) {
       B.box(1.4, 1.0, 0.12, c[0], 0.98 + c[1], c[2], c[3]);
@@ -169,7 +173,7 @@ window.D3SCENE = function (THREE, api) {
     B.box(0.55, 0.34, 0.04, 1.31, 2.32, -0.48, C.pad);
     B.build(body);
     g.add(body);
-    var legs = [-0.32, 0.3].map(function (x) {
+    var legs = seated ? [] : [-0.32, 0.3].map(function (x) {
       var hip = new THREE.Group(), L = new Builder();
       L.cyl(0.075, 0.075, 0.42, 0, -0.44, 0, C.dark);
       L.box(0.2, 0.09, 0.3, 0, -0.44, 0.05, C.dark);
@@ -181,6 +185,32 @@ window.D3SCENE = function (THREE, api) {
     g.scale.setScalar(s);
     g.userData.d3motion = 'cue';
     g.userData.legs = legs; g.userData.body = body;
+    return g;
+  };
+  // ---------- the mascot's car: small and open, nose toward +z, the mascot at the wheel ----------
+  var car = function (s) {
+    var g = new THREE.Group(), body = new THREE.Group(), B = new Builder(), Y = 0.34;    // Y: axle height = wheel radius
+    B.box(1.5, 0.5, 2.5, 0, Y + 0.3, 0, C.car);                        // the tub
+    B.box(1.42, 0.24, 0.86, 0, Y + 0.62, 0.8, C.car);                  // the bonnet, a step up at the front
+    B.box(1.58, 0.16, 0.18, 0, Y + 0.12, 1.3, C.white);                // bumpers
+    B.box(1.58, 0.16, 0.18, 0, Y + 0.12, -1.3, C.white);
+    [-0.48, 0.48].forEach(function (x) { B.sph(0.13, x, Y + 0.48, 1.26, C.lamp, { lit: true, s: [0.13, 0.13, 0.07] }); });
+    B.cyl(0.05, 0.05, 0.36, 0, Y + 0.58, 0.18, C.dark, { r: [-0.6, 0, 0] });                    // steering column
+    B.cyl(0.22, 0.22, 0.05, 0, Y + 0.68, 0.06, C.dark, { r: [-0.6, 0, 0], seg: 12 });           // and wheel
+    B.build(body);
+    var rider = mascot(0.66, true); rider.position.set(0, Y + 0.14, -0.42); body.add(rider);
+    g.add(body);
+    var wheels = [[-0.78, 0.8], [0.78, 0.8], [-0.78, -0.8], [0.78, -0.8]].map(function (q) {
+      var w = new THREE.Group(), W = new Builder();
+      W.cyl(0.34, 0.34, 0.28, 0, -0.14, 0, C.dark, { r: [0, 0, PI / 2], seg: 14 });
+      W.box(0.32, 0.4, 0.09, 0, 0, 0, C.white);                         // a hub bar: the wheel is seen to turn
+      W.build(w);
+      w.position.set(q[0], Y, q[1]); g.add(w);
+      return w;
+    });
+    g.scale.setScalar(s);
+    g.userData.d3motion = 'cue';
+    g.userData.wheels = wheels; g.userData.body = body;
     return g;
   };
 
@@ -335,28 +365,79 @@ window.D3SCENE = function (THREE, api) {
     flags.forEach(function (g, i) { var f = Math.max(0, Math.min(1, level - i)); g.visible = f > 0.01; g.scale.set(1, Math.max(0.001, f), 1); });
   }, { rate: 2 });
 
-  // the mascot on the map, walked by the walk cue
-  var walker = mascot(1.8), wl = walker.userData.legs, wb = walker.userData.body;
-  S.add(walker);
-  var placeWalker = function (w, target) {
+  // the mascot's car on the map, driven by the walk cue
+  var rig = car(1.4), wheels = rig.userData.wheels, rb = rig.userData.body;
+  S.add(rig);
+  var cum = [0];
+  segs.forEach(function (cv, i) { cum.push(cum[i] + cv.getLength()); });
+  var ang = function (cv, t) { var tg = cv.getTangentAt(Math.max(0, Math.min(1, t))); return Math.atan2(tg.x, tg.z); };
+  var turn = function (a, b, u) { var d = b - a; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; return a + d * u; };
+  // the heading depends only on where the car is: along the road, easing round each pad. It never snaps, and going back
+  // the car backs up with its nose still forward
+  var heading = function (i, t) {
+    var E = 0.2;
+    if (i > 0 && t < E) return turn(ang(segs[i - 1], 1), ang(segs[i], E), t / E);
+    return ang(segs[i], t);
+  };
+  var placeCar = function (w, target) {
     var i = Math.max(0, Math.min(segs.length - 1, Math.floor(w))), t = Math.max(0, Math.min(1, w - i));
     if (w >= segs.length) { i = segs.length - 1; t = 1; }
     var cv = segs[i], p = cv.getPointAt(t), L = cv.getLength();
     var near = Math.min(t, 1 - t) * L, lift = near < 1.0 ? 0.32 : near < 1.6 ? 0.1 + 0.22 * (1.6 - near) / 0.6 : 0.1;
-    walker.position.set(p.x, lift, p.z);
-    var moving = target != null && Math.abs(target - w) > 1e-3;
-    if (moving) {
-      var tg = cv.getTangentAt(t), sg = target > w ? 1 : -1;
-      walker.rotation.y = Math.atan2(tg.x * sg, tg.z * sg);
-      var ph = w * PI * 7;
-      wl[0].rotation.x = Math.sin(ph) * 0.55; wl[1].rotation.x = -wl[0].rotation.x;
-      wb.position.y = Math.abs(Math.sin(ph)) * 0.12;
-    } else {
-      walker.rotation.y = 0; wl[0].rotation.x = wl[1].rotation.x = 0; wb.position.y = 0;
-    }
+    rig.position.set(p.x, lift, p.z);
+    rig.rotation.y = heading(i, t);
+    var dist = cum[i] + t * L;
+    wheels.forEach(function (q) { q.rotation.x = dist / (0.34 * 1.4); });     // rolls: distance over the wheel's radius
+    rb.position.y = target != null && Math.abs(target - w) > 1e-3 ? Math.abs(Math.sin(dist * 2.2)) * 0.05 : 0;
   };
-  placeWalker(0, 0);
-  if (api.cue) api.cue('walk', function (level, target) { placeWalker(level, target); }, { rate: 0.6 });
+  placeCar(0, 0);
+  if (api.cue) api.cue('walk', function (level, target) { placeCar(level, target); }, { rate: 0.6 });
+
+  // fireworks over the map, lit by the party cue (the end): one burst at a time, each burst every 3.4 s
+  var dotTex = api.radialTex([[0, 1], [0.45, 0.9], [1, 0]]);
+  var party = new THREE.Group(), partyLv = 0, NP = 90, PER = 3.4;
+  party.userData.d3motion = 'cue'; party.visible = false;
+  var dirs = [];
+  for (var di = 0; di < NP; di++) {
+    var yy = 1 - 2 * (di + 0.5) / NP, rr = Math.sqrt(1 - yy * yy), th = di * 2.39996;
+    dirs.push(new THREE.Vector3(Math.cos(th) * rr, yy, Math.sin(th) * rr));
+  }
+  var bursts = [[18, 18, -14, 0xffd166], [34, 16, -8, 0xef6f8f], [8, 20, -22, 0x5fe0b0], [28, 22, -24, 0x6fd0ff], [42, 19, -18, 0xf79a5b]].map(function (q, bi) {
+    var geo = new THREE.BufferGeometry(), pos = new Float32Array(NP * 3), col = new Float32Array(NP * 3), c0 = new THREE.Color(q[3]);
+    for (var j = 0; j < NP; j++) { var c = j % 4 ? c0 : new THREE.Color(0xffffff); col[j * 3] = c.r; col[j * 3 + 1] = c.g; col[j * 3 + 2] = c.b; }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    var mat = new THREE.PointsMaterial({ size: 2.1, map: dotTex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    var pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
+    party.add(pts);
+    return { c: new THREE.Vector3(MAP.x + q[0], q[1], MAP.z + q[2]), pos: pos, geo: geo, mat: mat, off: bi * PER / 5 };
+  });
+  // u: 0..1 through one burst's period. Rise 0..0.18, bloom 0.18..0.78, then dark until the next
+  var burstAt = function (b, u) {
+    var P = b.pos, x = b.c.x, y = b.c.y, z = b.c.z, j, a = 0;
+    if (u < 0.18) {
+      var h = 1 - Math.pow(1 - u / 0.18, 2);
+      for (j = 0; j < NP; j++) { P[j * 3] = x; P[j * 3 + 1] = 1 + (y - 1) * h; P[j * 3 + 2] = z; }
+      a = 0.9;
+    } else if (u < 0.78) {
+      var e = (u - 0.18) / 0.6, R = 10 * (1 - Math.pow(1 - e, 3)), dr = 3 * e * e;
+      for (j = 0; j < NP; j++) { var d = dirs[j]; P[j * 3] = x + d.x * R; P[j * 3 + 1] = y + d.y * R - dr; P[j * 3 + 2] = z + d.z * R; }
+      a = 1 - e * e;
+    }
+    b.geo.attributes.position.needsUpdate = true;
+    b.mat.opacity = a * partyLv;
+  };
+  S.add(party);
+  M.each(function (dt, t) {
+    if (!party.visible) return;
+    bursts.forEach(function (b) { burstAt(b, ((t + b.off) % PER) / PER); });
+  }, function () {
+    bursts.forEach(function (b, bi) { burstAt(b, 0.3 + bi * 0.06); });      // motion off: the bursts held in bloom
+  });
+  if (api.cue) api.cue('party', function (level) {
+    partyLv = level; party.visible = level > 0.01;
+    if (party.visible) bursts.forEach(function (b) { b.mat.opacity = Math.min(b.mat.opacity, level); });
+  }, { rate: 2 });
 
   // ======================= the levels =======================
   var LEV = function (zi) { return new THREE.Vector3(700 + 460 * zi, 0, 0); };
@@ -399,12 +480,17 @@ window.D3SCENE = function (THREE, api) {
       kit('lamp', { variant: 'wall', power: 0.6 }, O, 2.6 + 2.45, 2.6, -7.4 + hd / 2);
     },
     crowd: function (O, B) {
-      [[1.6, -1.8, 3, 'a'], [4.1, -2.7, 8, 'b'], [6.6, -1.8, 14, 'c']].forEach(function (q) {
+      // three people in a row, each pinned just above the head, where a speech bubble starts
+      [[0.4, -2.2, 3, 'a'], [4.4, -2.2, 8, 'b'], [8.4, -2.2, 14, 'c']].forEach(function (q) {
         kit('person', { pose: 'stand', seed: q[2] }, O, q[0], 0, q[1]);
-        pt('say.' + q[3], new THREE.Vector3(O.x + q[0], 1.62, O.z + q[1]), 0.6);
+        pt('say.' + q[3], new THREE.Vector3(O.x + q[0], 2.05, O.z + q[1]), 0.3);
       });
-      B.box(4.4, 2.8, 3.4, O.x + 2.0, 1.4, O.z - 9.5, C.cream); B.gable(4.2, 5.0, 1.6, O.x + 2.0, 2.8, O.z - 9.5, C.roof2);
-      B.box(3.6, 2.4, 3.0, O.x + 8.5, 1.2, O.z - 10.0, C.cream); B.gable(3.8, 4.2, 1.4, O.x + 8.5, 2.4, O.z - 10.0, C.roof);
+      // the village sits well back and low, so the bubbles have open sky and sea above the people
+      B.box(3.4, 2.0, 2.8, O.x - 1.0, 1.0, O.z - 15.5, C.cream); B.gable(3.4, 3.8, 1.2, O.x - 1.0, 2.0, O.z - 15.5, C.roof2);
+      B.box(3.0, 1.8, 2.6, O.x + 9.8, 0.9, O.z - 16.0, C.cream); B.gable(3.2, 3.4, 1.1, O.x + 9.8, 1.8, O.z - 16.0, C.roof);
+      [[2.6, -13.5], [6.2, -14.5]].forEach(function (q) {
+        B.cyl(0.16, 0.18, 0.9, O.x + q[0], 0, O.z + q[1], C.woodD); B.sph(1.0, O.x + q[0], 1.6, O.z + q[1], C.leafL);
+      });
     },
     river: function (O, B) {
       for (var wz = -15; wz < 12; wz += 1) B.box(8, 0.08, 1.02, O.x + 5, 0.0, O.z + wz + 0.5, C.river, { nol: true });
@@ -477,9 +563,9 @@ window.D3SCENE = function (THREE, api) {
       LB.cone(1.2, 2.6, O.x + q[0], 1.0, O.z + q[1], i % 2 ? C.leaf : C.leafL, { seg: 8 });
     });
     LB.build(S);
-    var mm = mascot(1.25);
-    mm.position.set(O.x - 7.5, 0.1, O.z + 1.6); mm.rotation.y = 0.35;
-    S.add(mm);
+    var parked = car(1.2);             // the car, just arrived along the path from the left
+    parked.position.set(O.x - 6.6, 0.1, O.z + 0.4 * Math.sin(-6.6 * 0.3)); parked.rotation.y = PI / 2;
+    S.add(parked);
   }
 
   // ======================= views =======================
@@ -489,9 +575,10 @@ window.D3SCENE = function (THREE, api) {
     return { x: tx, y: 0, z: tz, d: 66, yaw: 0, pitch: 56, fx: 0.56, subject: { x: p.x, y: 1, z: p.z, r: 3.5 } };
   };
   var view = function (at) {
-    // cover and end: the whole map on the right, the title panel over the sea on the left
-    if (!at || at.kind === 'cover') return { x: MAP.x, y: 0, z: MAP.z, d: 84, yaw: -14, pitch: 46, fx: 0.7, subject: { x: MAP.x + 12, y: 0, z: MAP.z, r: 14 } };
-    if (at.kind === 'end') return { x: MAP.x, y: 0, z: MAP.z, d: 82, yaw: 12, pitch: 52, fx: 0.7, subject: { x: MAP.x + 12, y: 0, z: MAP.z, r: 14 } };
+    // cover and end: the title panel top left over the sea, the whole map below it toward the right (the target sits
+    // behind the island's middle, so the island comes out low in the frame); on the end the fireworks fill the sky top right
+    if (!at || at.kind === 'cover') return { x: MAP.x + 2, y: 0, z: MAP.z - 12, d: 74, yaw: -10, pitch: 50, fx: 0.6, subject: { x: MAP.x + 2, y: 0, z: MAP.z, r: 16 } };
+    if (at.kind === 'end') return { x: MAP.x + 2, y: 0, z: MAP.z - 17, d: 76, yaw: 10, pitch: 50, fx: 0.65, subject: { x: MAP.x + 2, y: 0, z: MAP.z, r: 16 } };
     if (at.zone < 0 || at.zone >= Z) return mapView(0);
     if (at.slot === 0) return mapView(at.zone + 1);
     var O = levelOf[at.zone];
@@ -499,6 +586,7 @@ window.D3SCENE = function (THREE, api) {
     if (at.surface === 'gate.board') return { x: O.x + 3.2, y: 2.8, z: O.z - 4.6, d: 9.2, yaw: 0, pitch: 6, fx: 0.5, surface: at.surface, subject: { x: O.x + 3.2, y: 2.8, z: O.z - 4.6, r: 3 } };
     if (at.surface) return Object.assign({}, at.auto, { surface: at.surface });
     if (at.points && at.points.indexOf('river.stones') >= 0) return { x: O.x + 5.0, y: 0.2, z: O.z, d: 17, yaw: -10, pitch: 30, fx: 0.72, points: at.points, subject: { x: O.x + 5.0, y: 0.2, z: O.z, r: 3.4 } };
+    if (at.points && at.points.indexOf('say.a') >= 0) return { x: O.x + 4.4, y: 1.5, z: O.z - 2.2, d: 16, yaw: 0, pitch: 24, fx: 0.5, subject: at.frame || { x: O.x + 4.4, y: 1.5, z: O.z - 2.2, r: 5 } };
     if (at.points) return { x: O.x + 4, y: 1.5, z: O.z - 2, d: 16, yaw: -6, pitch: 24, fx: 0.5, subject: at.frame || { x: O.x + 4, y: 1.5, z: O.z - 2, r: 5 } };
     return { x: O.x + 3, y: 1.5, z: O.z - 3, d: 20, yaw: -8, pitch: 22, fx: 0.72, subject: { x: O.x + 3, y: 1.5, z: O.z - 3, r: 6 } };
   };
