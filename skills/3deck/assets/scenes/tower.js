@@ -82,7 +82,7 @@ window.D3SCENE = function (THREE, api) {
   var qa = api.motion;                  // ambient motion goes through api.motion only
   // slide text in the world: points for callouts (data-at), screens for text on a console (data-on).
   // Names are '<mark>.<part>'. A zone's first module offers the points, its second module the console, so no name is registered twice.
-  var buildMark = function (kind, slot) {
+  var buildMark = function (kind, slot, last) {
     var g = new THREE.Group(), i, j;
     var P = function (name, obj, at, r) { if (api.point && slot === 0) api.point(kind + '.' + name, obj, { at: at, r: r * MSCALE }); };
     var consoleOn = function (name) { return slot === 1 ? kind + '.' + name : undefined; };
@@ -169,8 +169,8 @@ window.D3SCENE = function (THREE, api) {
       // two small consoles beside the core, turned in a little
       var lc = api.kit.build('screen', { style: 'glow', w: 2.2, stand: true, content: 'chart' });
       lc.position.set(-3.6, 0, 1.4); lc.rotation.y = 0.45; g.add(lc);
-      // the dashboard screen on the right carries the page's text
-      var rc = api.kit.build('screen', { style: 'glow', w: 3.4, stand: true, surface: 'ai.screen' });
+      // the dashboard screen on the right carries the page's text; one surface per zone, so only the last module registers it
+      var rc = api.kit.build('screen', { style: 'glow', w: 3.4, stand: true, surface: last ? 'ai.screen' : undefined });
       rc.position.set(4.3, 0, 1.2); rc.rotation.y = -0.4; g.add(rc);
     }
     return g;
@@ -208,7 +208,7 @@ window.D3SCENE = function (THREE, api) {
       var th = slotAngle(z, s);
       var m = new THREE.Group();
       var frame = new THREE.LineSegments(FRAME_GEO, FRAME_MAT);
-      var mk = buildMark(kind, s);
+      var mk = buildMark(kind, s, s === Math.max(1, zone.slots) - 1);
       mk.scale.setScalar(MSCALE); frame.scale.setScalar(MSCALE * 0.9);
       mk.rotation.y = FACE * Math.PI / 180;
       m.add(frame, mk);
