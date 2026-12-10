@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to write a technical design</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #FBF3E8; --mute: rgba(246, 230, 210, .74); --line: rgba(255, 200, 140, .22); --acc: #FFB547; --acc2: #FF8A4C; }
+  body { margin: 0; background: #0A0705; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 38px; line-height: 1.25; margin: 0 0 28px; font-weight: 650; max-width: 680px; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(16, 10, 4, .66); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .col { width: 620px; }
+  .card { padding: 20px 24px; }
+  .card h3 { font-size: 21px; margin: 0 0 8px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .card .verdict { color: var(--acc); }
+  .stack { display: grid; gap: 14px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 72px; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+  .cover .lead, .end .lead { max-width: 600px; text-shadow: 0 1px 12px rgba(0, 0, 0, .7); }
+  .steps { list-style: none; margin: 0; padding: 4px 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 15px; margin-left: auto; text-align: right; }
+  .checks { list-style: none; margin: 0; padding: 8px 24px; }
+  .checks li { padding: 12px 0 12px 30px; position: relative; font-size: 19px; line-height: 1.5; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 20px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .checks li b { color: var(--ink); }
+  .checks li span { color: var(--mute); }
+  .quote { padding: 24px 28px; font-size: 24px; line-height: 1.55; border-left: 3px solid var(--acc); }
+  .note { margin-top: 16px; padding: 16px 22px; font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .chart { padding: 20px 24px 16px; }
+  .chart table { width: 100%; border-collapse: collapse; font-size: 17px; }
+  .chart th, .chart td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  .chart th { color: var(--mute); font-weight: 500; font-size: 15px; }
+  .src { margin-top: 10px; font-size: 13px; color: var(--mute); }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide cover" data-name="Cover">
+    <p class="kicker">ENGINEERING WRITING</p>
+    <h1>How to write<br>a technical design</h1>
+    <p class="lead">Start from the problem and build up, layer by layer. Readers who follow your reasoning see why you chose what you chose.</p>
+  </section>
+
+  <section class="slide" data-chapter="Problem">
+    <h2>Layer one: state the problem</h2>
+    <ul class="checks glass col">
+      <li><b>How things are now</b><br><span>The system, the process, the data: a line or two each</span></li>
+      <li><b>Who is affected, and how much</b><br><span>Numbers, not adjectives</span></li>
+      <li><b>What happens if nothing changes</b><br><span>Cost, risk, missed chances</span></li>
+      <li><b>Why now</b><br><span>The change that set this off</span></li>
+    </ul>
+    <div class="foot">01 Problem</div>
+  </section>
+
+  <section class="slide" data-chapter="Problem">
+    <h2>A vague problem sends the review the wrong way</h2>
+    <div class="quote glass col">Many disagreements in a design review are not about the design. People have different problems in mind.</div>
+    <p class="note glass col">Once the problem section is written, give it to two readers. When they can say the problem back the way you see it, write on.</p>
+    <div class="foot">02 Problem</div>
+  </section>
+
+  <section class="slide" data-chapter="Goals">
+    <h2>Layer two: goals you can check</h2>
+    <div class="glass chart col">
+      <table data-chart="bar" data-h="180">
+        <thead><tr><th>Stage</th><th>API P99 latency (ms)</th></tr></thead>
+        <tbody>
+          <tr><td>Now</td><td>820</td></tr>
+          <tr data-step="1"><td>Goal</td><td>200</td></tr>
+        </tbody>
+      </table>
+      <p class="src">Example numbers</p>
+    </div>
+    <p class="note glass col" data-step="1">Write a number you can measure: &ldquo;P99 latency under 200 ms&rdquo;, not &ldquo;much faster&rdquo;.</p>
+    <div class="foot">03 Goals</div>
+  </section>
+
+  <section class="slide" data-chapter="Goals">
+    <h2>Also write down what you won&rsquo;t do</h2>
+    <div class="stack col">
+      <div class="glass card"><h3>Goals</h3><p>What this work must achieve, each one checkable after launch.</p></div>
+      <div class="glass card" data-step="1"><h3>Non-goals</h3><p>What this work will not do. Written down, they keep the review on track and stop the scope from quietly growing.</p></div>
+      <div class="glass card" data-step="2"><h3>Constraints</h3><p>Launch date, people, cost, and the old systems you must stay compatible with.</p></div>
+    </div>
+    <div class="foot">04 Goals</div>
+  </section>
+
+  <section class="slide" data-chapter="Design">
+    <h2>Layer three: the whole picture first, then the details</h2>
+    <ol class="steps glass col">
+      <li>An architecture diagram<span>What changes, what is new</span></li>
+      <li>How data flows<span>One request, in and back out</span></li>
+      <li>Interfaces and data structures<span>Promises to others, the hardest to change</span></li>
+      <li>Storage and migration<span>How the old data moves over</span></li>
+    </ol>
+    <div class="foot">05 Design</div>
+  </section>
+
+  <section class="slide" data-chapter="Design">
+    <h2>Write down the options you didn&rsquo;t choose</h2>
+    <div class="stack col">
+      <div class="glass card"><h3>A. Add a cache</h3><p>A small change and a quick win, but data goes stale and invalidation is hard to get right. <span class="verdict">Not chosen.</span></p></div>
+      <div class="glass card"><h3>B. Split the service</h3><p>Fixes the root cause, but takes three months, beyond this timeline. <span class="verdict">Left for a later phase.</span></p></div>
+      <div class="glass card"><h3>C. Rewrite the queries and add indexes</h3><p>Two weeks of work, and it meets the goal. <span class="verdict">Chosen.</span></p></div>
+    </div>
+    <div class="foot">06 Design</div>
+  </section>
+
+  <section class="slide" data-chapter="Risks">
+    <h2>Layer four: a response for every risk</h2>
+    <ol class="steps glass col">
+      <li>New indexes slow down writes<span>Load-test writes on a replica first</span></li>
+      <li>Rewritten queries return different results<span>Run old and new side by side for a week</span></li>
+      <li>Migration fails halfway<span>Migrate in batches, each one reversible</span></li>
+    </ol>
+    <p class="note glass col">For a risk with no response, name who decides to accept it.</p>
+    <div class="foot">07 Risks</div>
+  </section>
+
+  <section class="slide" data-chapter="Risks">
+    <h2>Know how to go back</h2>
+    <ul class="checks glass col">
+      <li><b>A switch</b><br><span>The new path turns off in one step</span></li>
+      <li><b>Data</b><br><span>Snapshot before migrating; keep the old tables until sign-off</span></li>
+      <li><b>Signals</b><br><span>Which metrics trigger a rollback, with thresholds written into the design</span></li>
+    </ul>
+    <p class="note glass col">Being able to go back is what lets you move forward.</p>
+    <div class="foot">08 Risks</div>
+  </section>
+
+  <section class="slide" data-chapter="Rollout">
+    <h2>Layer five: schedule and sign-off</h2>
+    <ol class="steps glass col">
+      <li>Week 1: rewrite queries, add indexes<span>Backend team</span></li>
+      <li>Week 2: canary on 10% of traffic<span>Compare old and new results</span></li>
+      <li>Week 3: full rollout<span>Signed off when P99 is under 200 ms</span></li>
+      <li>Week 4: remove the old code<span>Rollback switch stays until month end</span></li>
+    </ol>
+    <div class="foot">09 Rollout</div>
+  </section>
+
+  <section class="slide" data-chapter="Rollout">
+    <h2>After launch, go back to layer two</h2>
+    <p class="note glass col" style="font-size:20px; padding:22px 26px">Hold the numbers after launch against the goals you wrote: did you reach them, by how much did you miss, and why. Add the answer to the design, and it becomes the background for the next one.</p>
+    <div class="foot">10 Rollout</div>
+  </section>
+
+  <section class="slide end" data-name="End">
+    <h1>A good design<br>makes reviews shorter<br>and building faster</h1>
+    <p class="lead">The time spent writing it comes back in the review and in work you don&rsquo;t redo.</p>
+  </section>
+
+</div>
+</body>
+</html>

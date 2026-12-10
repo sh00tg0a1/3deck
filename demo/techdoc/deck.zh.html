@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>怎么写一份技术方案</title>
+<style>
+  /* The flat deck's own look. 3deck adds the world behind it; this file never needs to know which one. */
+  :root { --ink: #FBF3E8; --mute: rgba(246, 230, 210, .74); --line: rgba(255, 200, 140, .22); --acc: #FFB547; --acc2: #FF8A4C; }
+  body { margin: 0; background: #0A0705; color: var(--ink); font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  .slide { box-sizing: border-box; padding: 64px 72px; }
+  .kicker { font-size: 15px; letter-spacing: .18em; color: var(--acc); margin: 0 0 14px; }
+  h1 { font-size: 64px; line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 38px; line-height: 1.25; margin: 0 0 28px; font-weight: 650; max-width: 680px; }
+  p { margin: 0; }
+  .lead { font-size: 22px; line-height: 1.6; color: var(--mute); }
+  .glass { background: rgba(16, 10, 4, .66); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .col { width: 620px; }
+  .card { padding: 20px 24px; }
+  .card h3 { font-size: 21px; margin: 0 0 8px; }
+  .card p { font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .card .verdict { color: var(--acc); }
+  .stack { display: grid; gap: 14px; }
+  .foot { position: absolute; left: 72px; bottom: 30px; font-size: 13px; color: var(--mute); letter-spacing: .08em; }
+  .cover, .end { display: flex; flex-direction: column; justify-content: center; }
+  .cover h1, .end h1 { font-size: 72px; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+  .cover .lead, .end .lead { max-width: 600px; text-shadow: 0 1px 12px rgba(0, 0, 0, .7); }
+  .steps { list-style: none; margin: 0; padding: 4px 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 16px; align-items: baseline; padding: 13px 22px; font-size: 19px; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li::before { content: counter(s, decimal-leading-zero); color: var(--acc); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .steps li span { color: var(--mute); font-size: 15px; margin-left: auto; text-align: right; }
+  .checks { list-style: none; margin: 0; padding: 8px 24px; }
+  .checks li { padding: 12px 0 12px 30px; position: relative; font-size: 19px; line-height: 1.5; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: ""; position: absolute; left: 4px; top: 20px; width: 12px; height: 7px; border-left: 2px solid var(--acc2); border-bottom: 2px solid var(--acc2); transform: rotate(-45deg); }
+  .checks li b { color: var(--ink); }
+  .checks li span { color: var(--mute); }
+  .quote { padding: 24px 28px; font-size: 24px; line-height: 1.55; border-left: 3px solid var(--acc); }
+  .note { margin-top: 16px; padding: 16px 22px; font-size: 17px; line-height: 1.6; color: var(--mute); }
+  .chart { padding: 20px 24px 16px; }
+  .chart table { width: 100%; border-collapse: collapse; font-size: 17px; }
+  .chart th, .chart td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  .chart th { color: var(--mute); font-weight: 500; font-size: 15px; }
+  .src { margin-top: 10px; font-size: 13px; color: var(--mute); }
+  /* without 3deck the slides just stack; the runtime takes over when it is present */
+  html:not(.d3) .slide { position: relative; height: 720px; border-bottom: 1px solid #111; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide cover" data-name="封面">
+    <p class="kicker">工程写作</p>
+    <h1>怎么写一份<br>技术方案</h1>
+    <p class="lead">从问题写起，一层层往上搭。读的人跟着你的思路走，就知道你为什么这么做。</p>
+  </section>
+
+  <section class="slide" data-chapter="问题">
+    <h2>第一层：先把问题写清楚</h2>
+    <ul class="checks glass col">
+      <li><b>现在是什么样</b><br><span>系统、流程、数据，各写一两句</span></li>
+      <li><b>谁受影响，影响多大</b><br><span>用数字，不用形容词</span></li>
+      <li><b>不解决会怎样</b><br><span>成本、风险、错过的机会</span></li>
+      <li><b>为什么是现在</b><br><span>引出这件事的那个变化</span></li>
+    </ul>
+    <div class="foot">01 问题</div>
+  </section>
+
+  <section class="slide" data-chapter="问题">
+    <h2>问题写不清，评审就会吵错方向</h2>
+    <div class="quote glass col">评审会上的分歧，很多不在方案上，而是大家心里想的不是同一个问题。</div>
+    <p class="note glass col">写完问题这一节，先找两位读者看。他们复述出来的问题和你想的一样，再往下写。</p>
+    <div class="foot">02 问题</div>
+  </section>
+
+  <section class="slide" data-chapter="目标">
+    <h2>第二层：目标要能验证</h2>
+    <div class="glass chart col">
+      <table data-chart="bar" data-h="180">
+        <thead><tr><th>阶段</th><th>接口 P99 延迟（毫秒）</th></tr></thead>
+        <tbody>
+          <tr><td>现在</td><td>820</td></tr>
+          <tr data-step="1"><td>目标</td><td>200</td></tr>
+        </tbody>
+      </table>
+      <p class="src">示例数字</p>
+    </div>
+    <p class="note glass col" data-step="1">写成能量出来的数字：「P99 延迟降到 200 毫秒以下」，而不是「显著提升性能」。</p>
+    <div class="foot">03 目标</div>
+  </section>
+
+  <section class="slide" data-chapter="目标">
+    <h2>也写下这次不做什么</h2>
+    <div class="stack col">
+      <div class="glass card"><h3>目标</h3><p>这次要做到的事，每一条上线后都能检查。</p></div>
+      <div class="glass card" data-step="1"><h3>非目标</h3><p>这次明确不做的事。写下来，评审时不会被拉去讨论它们，实现时范围也不会悄悄变大。</p></div>
+      <div class="glass card" data-step="2"><h3>约束</h3><p>上线时间、人手、成本，以及必须兼容的旧系统。</p></div>
+    </div>
+    <div class="foot">04 目标</div>
+  </section>
+
+  <section class="slide" data-chapter="方案">
+    <h2>第三层：先给全貌，再讲细节</h2>
+    <ol class="steps glass col">
+      <li>一张架构图<span>改了哪些部分，新加了哪些</span></li>
+      <li>数据怎么流<span>一次请求从进来到返回</span></li>
+      <li>接口和数据结构<span>对外的承诺，最难改</span></li>
+      <li>存储和迁移<span>旧数据怎么搬过来</span></li>
+    </ol>
+    <div class="foot">05 方案</div>
+  </section>
+
+  <section class="slide" data-chapter="方案">
+    <h2>写下你没选的方案</h2>
+    <div class="stack col">
+      <div class="glass card"><h3>A. 加一层缓存</h3><p>改动小、见效快，但数据会旧，失效很难做对。<span class="verdict">没选。</span></p></div>
+      <div class="glass card"><h3>B. 拆分服务</h3><p>从根上解决，但要三个月，超出这次的时间。<span class="verdict">留到下一阶段。</span></p></div>
+      <div class="glass card"><h3>C. 重写查询，补上索引</h3><p>两周能完成，能达到目标。<span class="verdict">选这个。</span></p></div>
+    </div>
+    <div class="foot">06 方案</div>
+  </section>
+
+  <section class="slide" data-chapter="风险">
+    <h2>第四层：每个风险配一个应对</h2>
+    <ol class="steps glass col">
+      <li>新索引拖慢写入<span>先在副本上压测写入</span></li>
+      <li>改写后的查询结果不一致<span>新旧查询并行跑一周，对比结果</span></li>
+      <li>迁移中途失败<span>分批迁移，每批都能退回</span></li>
+    </ol>
+    <p class="note glass col">没有应对的风险，写明由谁决定接受它。</p>
+    <div class="foot">07 风险</div>
+  </section>
+
+  <section class="slide" data-chapter="风险">
+    <h2>想好怎么退回去</h2>
+    <ul class="checks glass col">
+      <li><b>开关</b><br><span>新逻辑能一步关掉</span></li>
+      <li><b>数据</b><br><span>迁移前留快照，旧表保留到验收之后</span></li>
+      <li><b>信号</b><br><span>哪些指标变坏就回滚，阈值写进方案</span></li>
+    </ul>
+    <p class="note glass col">能退回去，才敢往前走。</p>
+    <div class="foot">08 风险</div>
+  </section>
+
+  <section class="slide" data-chapter="落地">
+    <h2>第五层：排期和验收</h2>
+    <ol class="steps glass col">
+      <li>第 1 周：改写查询，补索引<span>后端组负责</span></li>
+      <li>第 2 周：灰度 10% 流量<span>对比新旧结果</span></li>
+      <li>第 3 周：全量上线<span>P99 低于 200 毫秒即验收</span></li>
+      <li>第 4 周：删掉旧代码<span>回滚开关留到月底</span></li>
+    </ol>
+    <div class="foot">09 落地</div>
+  </section>
+
+  <section class="slide" data-chapter="落地">
+    <h2>上线以后，回到第二层</h2>
+    <p class="note glass col" style="font-size:20px; padding:22px 26px">拿上线后的数字对照当初写下的目标：做到了没有，差多少，为什么。把结论补进方案，它就成了下一份方案的背景。</p>
+    <div class="foot">10 落地</div>
+  </section>
+
+  <section class="slide end" data-name="结尾">
+    <h1>好方案让评审变短，<br>让实现变快</h1>
+    <p class="lead">写方案多花的时间，会在评审和返工里省回来。</p>
+  </section>
+
+</div>
+</body>
+</html>

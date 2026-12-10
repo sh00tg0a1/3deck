@@ -1,0 +1,105 @@
+{
+  "look": {
+    "bg": "#0A0705",
+    "accent": "#FFB547",
+    "accent2": "#FF8A4C",
+    "frame": 0.72
+  },
+  "text": "float",
+  "variants": [
+    {
+      "name": "zh",
+      "source": "deck.zh.html",
+      "scene": "builtin:tower",
+      "out": "build/zh.html",
+      "zones": [
+        {
+          "label": "问题",
+          "chapters": [
+            "问题"
+          ],
+          "mark": "storage"
+        },
+        {
+          "label": "目标",
+          "chapters": [
+            "目标"
+          ],
+          "mark": "semantic"
+        },
+        {
+          "label": "方案",
+          "chapters": [
+            "方案"
+          ],
+          "mark": "compute"
+        },
+        {
+          "label": "风险",
+          "chapters": [
+            "风险"
+          ],
+          "mark": "app"
+        },
+        {
+          "label": "落地",
+          "chapters": [
+            "落地"
+          ],
+          "mark": "ai"
+        }
+      ]
+    },
+    {
+      "name": "en",
+      "source": "deck.en.html",
+      "scene": "builtin:tower",
+      "out": "build/en.html",
+      "zones": [
+        {
+          "label": "Problem",
+          "chapters": [
+            "Problem"
+          ],
+          "mark": "storage"
+        },
+        {
+          "label": "Goals",
+          "chapters": [
+            "Goals"
+          ],
+          "mark": "semantic"
+        },
+        {
+          "label": "Design",
+          "chapters": [
+            "Design"
+          ],
+          "mark": "compute"
+        },
+        {
+          "label": "Risks",
+          "chapters": [
+            "Risks"
+          ],
+          "mark": "app"
+        },
+        {
+          "label": "Rollout",
+          "chapters": [
+            "Rollout"
+          ],
+          "mark": "ai"
+        }
+      ]
+    }
+  ],
+  "wizard": {
+    "step": 6,
+    "notes": [
+      "画廊里第一个浮动文字示例：文字在左侧玻璃面板上，塔在右边",
+      "讲怎么写一份技术方案；塔场景换成琥珀色，五章自下而上：问题、目标、方案、风险、落地",
+      "全文用户已确认"
+    ]
+  }
+}
