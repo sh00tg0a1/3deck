@@ -1,10 +1,11 @@
 /* 3deck example scene: the tower.
  *
- * A lattice tower rises from a ground station. Each zone is a ring station on the tower, lowest zone at the bottom;
- * the pages of a zone are modules, one on each side of that ring. Light pulses climb the rails.
- * The cover sees the whole tower from afar; the end looks down from above the top station.
+ * A lattice tower rises from a ground station. Every page is a module on the tower, one above the other (PP apart) and
+ * each a little further round (STEP), so the camera rides up a gentle spiral like a lift and every move flies. A zone's
+ * first module sits on that zone's ring station; its other modules dock on arms off the trunk above the ring. Light
+ * pulses climb the rails. The cover sees the whole tower from afar; the end looks down from above the top station.
  *
- * Marks: each zone gets its own module, built into the ring (zone.mark, else by zone index):
+ * Marks: each zone gets its own module (zone.mark, else by zone index):
  *   storage  stacked ribbed disc platters
  *   compute  a rack of cubes with staggered pulses
  *   semantic a small node-link graph, slowly turning
@@ -12,10 +13,12 @@
  *   ai       a faceted core (two icosahedra) with an inner glow, flanked by two small kit consoles
  * An empty or unknown mark falls back to the order above (zone 0 = storage ... zone 4 = ai, then repeats).
  *
- * Views: a page camera stands 62 degrees round the ring from its module (ALPHA), aimed a little above it, so the
- * module sits lower right under the text cards, the trunk and the module across the ring fall off the right edge,
- * and the module is turned a little toward the camera. Every view returns a `subject` (the module). The cover frames
- * the whole tower, the end looks down from above the top station.
+ * Views: a page camera stands 62 degrees round the tower from its module (ALPHA), aimed a little above it, so the
+ * module sits lower right under the text cards, the trunk falls off the right edge, and the module is turned a little
+ * toward the camera. The modules above and below are a page height away, out of frame. A move to the next page climbs
+ * PP and turns STEP, about 1.3 s; two modules side by side on one ring would need a half-turn between them, which
+ * dissolves. Every view returns a `subject` (the module). The cover frames the whole tower, the end looks down from
+ * above the top station, turned like the last page.
  * Station signs are kit signs on posts behind each module; a few technicians (kit person) work on the lowest platform.
  * Motion: lamps and halos pulse (api.motion.pulse), data pulses climb the rails
  * (api.motion.along), the graph turns (spin), the core breathes; the technician walks (kit.walkPath).
@@ -25,9 +28,15 @@
  */
 window.D3SCENE = function (THREE, api) {
   var S = api.scene, L = api.look;
-  var Z = Math.max(1, api.zones.length);
-  var PITCH = 60, R = 6, RR = 26, SEG = 6;
-  var TOP = (Z - 1) * PITCH;            // y of the top station
+  var R = 6, RR = 26, SEG = 6;
+  // one module per page, in reading order: page g stands PP higher and STEP degrees further round than page g - 1
+  var PP = 30, STEP = -24, D2R = Math.PI / 180;
+  var first = [], PAGES = 0;            // a zone's first page number, and the page count
+  api.zones.forEach(function (zone) { first.push(PAGES); PAGES += Math.max(1, zone.slots); });
+  PAGES = Math.max(1, PAGES);
+  var pageY = function (g) { return g * PP; };
+  var pageAngle = function (g) { return g * STEP * D2R; };
+  var TOP = pageY(PAGES - 1);           // y of the top module
   var BASE = -14;                       // ground level
   var rnd = api.rnd(20261208);
   var root = new THREE.Group();
@@ -80,6 +89,9 @@ window.D3SCENE = function (THREE, api) {
   var NODE_MAT = basic(L.accent2, 0.95);
   var panelFill = new THREE.MeshBasicMaterial({ color: '#0B1824', transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
   var qa = api.motion;                  // ambient motion goes through api.motion only
+  // a console that carries a page turns toward the side the page cameras stand on (ALPHA round from the module, the
+  // mark already turned FACE): its own shot then faces about the same way as the pages around it, and the move flies
+  var CONSOLE_TURN = 0.3;
   // slide text in the world: points for callouts (data-at), screens for text on a console (data-on).
   // Names are '<mark>.<part>'. A zone's first module offers the points, its second module the console, so no name is registered twice.
   var buildMark = function (kind, slot, last) {
@@ -99,7 +111,7 @@ window.D3SCENE = function (THREE, api) {
       P('file', ds[0], [-2.6, 0, 0.7], 1.3); P('tables', ds[3], [2.6, 0, 0.7], 1.3); P('formats', core, [0, 2.3, 0], 1.0);
       if (slot === 1) {
         var cs = api.kit.build('screen', { style: 'glow', w: 3.2, stand: true, surface: 'storage.console' });
-        cs.position.set(4.6, 0, 1.0); cs.rotation.y = -0.5; g.add(cs);
+        cs.position.set(4.6, 0, 1.0); cs.rotation.y = CONSOLE_TURN; g.add(cs);
       }
     } else if (kind === 'compute') {
       var cubes = {};
@@ -117,7 +129,7 @@ window.D3SCENE = function (THREE, api) {
       P('batch', cubes['001'], [0, 0, 0.55], 1.3); P('stream', cubes['221'], [0, 0, 0.55], 1.3); P('rack', g, [0, 4.9, 0], 1.6);
       if (slot === 1) {
         var cc = api.kit.build('screen', { style: 'glow', w: 3.2, stand: true, surface: 'compute.console' });
-        cc.position.set(4.9, 0, 1.0); cc.rotation.y = -0.5; g.add(cc);
+        cc.position.set(4.9, 0, 1.0); cc.rotation.y = CONSOLE_TURN; g.add(cc);
       }
     } else if (kind === 'semantic') {
       var G = new THREE.Group(), pts = [], seg = [];
@@ -162,7 +174,7 @@ window.D3SCENE = function (THREE, api) {
       var ia = new THREE.LineSegments(ICO_A, WHITE), ib = new THREE.LineSegments(ICO_B, api.lineMat(L.accent, 0.8));
       var glow = api.glow(L.accent, 7, 0.6);
       A.add(ia, ib, glow);
-      qa.pulse(glow.material, { amp: 0.1, period: 6 });
+      qa.pulse(glow.material, { amp: 0.05, period: 10 });   // a slow glow: page cameras that face the ai screen see the core
       qa.breathe(A, { amp: 0.01, speed: 0.4 });
       qa.spin(A, { axis: 'y', speed: 0.08 });
       g.add(A);
@@ -171,16 +183,36 @@ window.D3SCENE = function (THREE, api) {
       lc.position.set(-3.6, 0, 1.4); lc.rotation.y = 0.45; g.add(lc);
       // the dashboard screen on the right carries the page's text; one surface per zone, so only the last module registers it
       var rc = api.kit.build('screen', { style: 'glow', w: 3.4, stand: true, surface: last ? 'ai.screen' : undefined });
-      rc.position.set(4.3, 0, 1.2); rc.rotation.y = -0.4; g.add(rc);
+      rc.position.set(4.3, 0, 1.2); rc.rotation.y = CONSOLE_TURN; g.add(rc);
     }
     return g;
   };
 
-  // --- stations: one ring per zone, modules for its pages ---
-  var stationY = function (z) { return z * PITCH; };
-  var SLOT = 180;                       // degrees between the modules of one zone: the other module is across the ring, off screen
-  var ALPHA = 62, FACE = 34;            // page camera stands ALPHA degrees round the ring from a module; the module turns FACE toward it
-  var slotAngle = function (z, s) { return (z * 28 + s * SLOT) * Math.PI / 180; };
+  // --- stations: one ring per zone at its first page, a module per page ---
+  var stationY = function (z) { return pageY(first[z]); };
+  var ALPHA = 62, FACE = 34;            // page camera stands ALPHA degrees round the tower from a module; the module turns FACE toward it
+  var slotAngle = function (z, s) { return pageAngle(first[z] + s); };
+  var slotY = function (z, s) { return pageY(first[z] + s); };
+  // a docking arm from a module's frame back to the trunk, in the module's own frame (+z points away from the trunk):
+  // a top chord, a bottom chord that meets the trunk lower down, and diagonals between them
+  var ARM = (function () {
+    var a = [], z0 = -5.2, z1 = -(RR - 1.2) + R + 0.6, n = 4;
+    [-4.2, 4.2].forEach(function (x) {
+      var xt = x * 0.55;
+      for (var i = 0; i < n; i++) {
+        var u0 = i / n, u1 = (i + 1) / n;
+        var X = function (u) { return x + (xt - x) * u; }, Zz = function (u) { return z0 + (z1 - z0) * u; };
+        var yb = function (u) { return -1.2 - 6 * u; };
+        a.push(X(u0), 0, Zz(u0), X(u1), 0, Zz(u1));                       // top chord
+        a.push(X(u0), yb(u0), Zz(u0), X(u1), yb(u1), Zz(u1));             // bottom chord
+        a.push(X(u0), (i % 2 ? yb(u0) : 0), Zz(u0), X(u1), (i % 2 ? 0 : yb(u1)), Zz(u1));   // diagonal
+      }
+      a.push(x, 0, z0, x, -1.2, z0, xt, 0, z1, xt, -7.2, z1);
+    });
+    for (var j = 0; j <= 4; j++) { var u = j / 4, zz = z0 + (z1 - z0) * u, xx = 4.2 + (4.2 * 0.55 - 4.2) * u; a.push(-xx, 0, zz, xx, 0, zz); }
+    return a;
+  })();
+  var ARM_MAT = api.lineMat(L.accent, 0.45);
   api.zones.forEach(function (zone) {
     var z = zone.index, yS = stationY(z), g = new THREE.Group();
     var ring = [], n = 64;
@@ -216,7 +248,9 @@ window.D3SCENE = function (THREE, api) {
       var sign = api.kit.build('sign', { style: 'glow', variant: 'post', text: zone.label, lit: false, glow: 0.55, h: 0.9, base: 2.3, scale: 3.6 });
       sign.position.set(0, 0, -5);
       m.add(sign);
-      m.position.set(Math.sin(th) * (RR - 1.2), 0.2, Math.cos(th) * (RR - 1.2));
+      // the first module stands on the ring; the others dock on an arm off the trunk, higher up
+      if (s > 0) m.add(api.segments(ARM, ARM_MAT));
+      m.position.set(Math.sin(th) * (RR - 1.2), 0.2 + slotY(z, s) - yS, Math.cos(th) * (RR - 1.2));
       m.rotation.y = th;
       g.add(m);
     }
@@ -286,22 +320,21 @@ window.D3SCENE = function (THREE, api) {
 
   // --- views ---
   var whole = (H1 - BASE);
-  var D2R = Math.PI / 180;
   var MID = 4.6, MR = 7.6;              // a module's centre above its station, and its radius
   var view = function (at) {
     if (!at || at.kind === 'cover') return {
       x: 0, y: BASE + whole * 0.52, z: 0, d: whole * 0.62, yaw: 30, pitch: -24, fx: 0.74,
       subject: { x: 0, y: BASE + whole * 0.52, z: 0, r: 60 }
     };
+    // the end turns like the last page, so the last move is a climb and a pull-back, not a turn
     if (at.kind === 'end') return {
-      x: 0, y: TOP + 20, z: 0, d: 150, yaw: 205, pitch: 30, fx: 0.72,
+      x: 0, y: TOP + 20, z: 0, d: 150, yaw: pageAngle(PAGES - 1) / D2R + ALPHA - 20, pitch: 30, fx: 0.72,
       subject: { x: 0, y: TOP + 20, z: 0, r: 34 }
     };
     if (at.zone < 0) return { x: 0, y: BASE + 4, z: 0, d: 70, yaw: 20, pitch: 14, fx: 0.7, subject: { x: 0, y: BASE + 4, z: 0, r: 16 } };
-    // aim at the module and stand round the ring from it: the trunk then falls off the right edge, and the next module
-    // (further round, to the left) is under the text column
+    // aim at the module and stand round the tower from it: the trunk then falls off the right edge
     var th = slotAngle(at.zone, at.slot), rm = RR - 1.2;
-    var x = Math.sin(th) * rm, y = stationY(at.zone) + MID, z = Math.cos(th) * rm;
+    var x = Math.sin(th) * rm, y = slotY(at.zone, at.slot) + MID, z = Math.cos(th) * rm;
     // a page on a console screen: the engine's own shot, facing the screen
     if (at.surface) return Object.assign({}, at.auto, { surface: at.surface });
     // callout pages: the engine frames the pinned points; only the angle is ours (a little round from the module's face)

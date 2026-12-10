@@ -14,7 +14,7 @@ When the talk happens in one place, indoors (a meeting room, a studio, an office
 
 | Scene | Mood | Where chapters go | What the direction means | Suits | Less suited to |
 | --- | --- | --- | --- | --- | --- |
-| `tower` | engineered, restrained, glowing lines | ring stations up a lattice tower; a chapter's pages are modules around the ring | bottom-up: foundations → approach → goal | technical architecture, platform capabilities, from basics to vision, comparisons | emotional or everyday topics |
+| `tower` | engineered, restrained, glowing lines | modules spiralling up a lattice tower, one per page; each chapter starts at a ring station | bottom-up: foundations → approach → goal | technical architecture, platform capabilities, from basics to vision, comparisons | emotional or everyday topics |
 | `deepspace` | vast, cool, exploratory | bodies and stations along a space route | near to far: now → future | roadmaps, strategy, exploratory research, launches | step-by-step instructions |
 | `meadow` | open, warm, natural | waypoints on a meadow path: a standing stone, an old tree, a gate, a windmill | along the path: setting out → arriving | brand stories, sustainability, team culture, light talks | formal technical reviews |
 | `rain` | quiet, moody, cinematic | lit places on a rainy street: a window, a bus shelter, a crossing, a café | down the street: trouble → somewhere lit | retrospectives, risks and responses, problem-to-turnaround stories | celebrations |
