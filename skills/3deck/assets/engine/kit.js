@@ -438,13 +438,14 @@ window.D3KIT = function (THREE, api) {
     var a1 = o.color || L.accent, a2 = o.color2 || L.accent2, kind = o.content || (o.surface ? 'blank' : 'dashboard');
     var map = screenTex(kind, a1, a2), cy = y0 + h / 2 + ft;
     c.box('dark', 0, cy, 0, w + ft * 2, h + ft * 2, 0.045, { color: '#16191d' });
-    c.plane('emit', 0, cy, 0.0235, w, h, { color: '#ffffff', map: map });
+    // the face stands 1 cm proud of the bezel (front at 0.0225): seen from far off, or scaled up, a closer face fights it for depth
+    c.plane('emit', 0, cy, 0.0325, w, h, { color: '#ffffff', map: map });
     if (stand) {
       c.box('dark', 0, y0 / 2 + 0.02, -0.04, 0.07, y0 + 0.04, 0.03, { color: '#2a2f35' });
       c.box('dark', 0, 0.01, -0.02, 0.42, 0.02, 0.24, { color: '#2a2f35' });
     }
     c.halo(0, cy, -0.06, o.power || 0.45 * w * h + 0.2, a1, { op: 0.16 });
-    if (o.surface) c.surface(o.surface, 0, cy, 0.026, w, h, 'screen');
+    if (o.surface) c.surface(o.surface, 0, cy, 0.035, w, h, 'screen');
   };
 
   // billboard: a large digital screen, the carrier for a page of words outdoors (a street, a square, a station). variant

@@ -31,10 +31,10 @@ When you fix something new, add it here in the same shape.
 
 ## Faces that shimmer or flicker in blocks (z-fighting)
 
-- **Seen as:** a lit doorway in the rain street that shimmered in dots and dark blocks on a real GPU while the camera rested; a beach whose shoreline crawled.
+- **Seen as:** a lit doorway in the rain street that shimmered in dots and dark blocks on a real GPU while the camera rested; a beach whose shoreline crawled; the tower's console screens, seen from the cover and the end 150–200 units away.
 - **Why:** two faces at the same place fight for the same depth, and which one wins changes with the tiniest camera move. The doorway was a flat quad placed exactly on the face of the door block. The beach met the sea at a grazing angle (a smoothstep that starts flat), so the two surfaces stayed within depth rounding of each other along a band.
 - **Prevention:**
-  - Keep a flat panel at least 1 cm off the face it sits on. Kit planes already do.
+  - Keep a flat panel at least 1 cm off the face it sits on. The gap is absolute and depth rounding grows with the square of the distance: a face 1 mm proud reads fine up close but fights from far off, or when the kit is scaled up (the tower builds its modules at twice size). The kit screen's face stands 1 cm proud of its bezel for that reason.
   - Let ground cross water at a clear slope (0.15 or more), not tangentially.
   - A huge plane whose shader colours by world position (a sea with foam bands and glints): cut it into cells of a few hundred units (`new THREE.PlaneGeometry(30000, 30000, 120, 120)`). With two triangles the near plane clips them, the interpolated world position drifts as the camera moves, and band edges shimmer; `depth` reports it as a face (the plane) with nothing to fight.
   - Don't put two boxes with a shared face where both show.
