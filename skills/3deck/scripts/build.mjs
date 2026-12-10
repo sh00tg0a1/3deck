@@ -163,6 +163,43 @@ const CATALOG = JSON.parse(readText(path.join(ENGINE, 'space.json')));
 const NAME_RE = /^[a-z][a-z0-9_-]*$/;
 const keys = o => Object.keys(o).sort();
 const isNum = v => typeof v === 'number';
+const COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+// A thing's parts (item "thing", references/compose.md): a known type or a kit element, a face, at as [u, v] in 0-1, names
+// used once. The engine places a part without "at" itself, clear of the others.
+const thingCheck = (parts, meta, where, errs, warns) => {
+  if (!Array.isArray(parts) || !parts.length) { errs.push(`${where}: parts must be a list like [{ "type": "screen" }, { "type": "panel" }] (references/compose.md)`); return; }
+  if (parts.length > meta.max_parts) warns.push(`${where}: ${parts.length} parts; a thing reads best with ${meta.max_parts} or fewer: the few that say what it is`);
+  const elements = kitElements(), names = new Set(), po = meta.part_options;
+  parts.forEach((p, i) => {
+    const at = `${where} part ${i + 1}`;
+    if (!isObj(p)) { errs.push(`${at}: must be an object like { "type": "screen" }`); return; }
+    const t = get(p, 'type'), k = get(p, 'kit');
+    if (t !== undefined && k !== undefined) errs.push(`${at}: give "type" or "kit", not both`);
+    else if (k !== undefined) {
+      if (!elements.includes(k)) errs.push(`${at}: kit ${repr(k)} is not an element; elements are ${elements.join(', ')}`);
+    } else if (!meta.part_types.includes(t)) {
+      const hint = closeMatches(String(t), meta.part_types, 1, 0.5);
+      errs.push(`${at}: type ${repr(t)} is not one of ${meta.part_types.join(', ')}` + (hint.length ? `; did you mean ${hint[0]}?` : '') + '; or make it from a kit element with "kit"');
+    }
+    for (const [key, val] of Object.entries(p)) {
+      const kind = po[key];
+      if (key === 'type' || key === 'kit') continue;
+      if (kind === undefined) { if (k === undefined) warns.push(`${at}: option ${repr(key)} is not used (part options: ${Object.keys(po).join(', ')})`); continue; }
+      if (kind === 'face') { if (!meta.faces.includes(val)) errs.push(`${at}: face must be one of ${meta.faces.join(', ')}, not ${repr(val)}`); }
+      else if (kind === 'at') { if (!(Array.isArray(val) && val.length === 2 && val.every(v => isNum(v) && v >= 0 && v <= 1))) errs.push(`${at}: at must be [u, v], two numbers from 0 to 1 (u left to right as you face that side, v bottom to top), not ${repr(val)}; or leave it out and the part is placed for you`); }
+      else if (kind === 'name') {
+        if (typeof val !== 'string' || !NAME_RE.test(val)) errs.push(`${at}: name ${repr(val)} must be lowercase letters, digits, - or _, starting with a letter`);
+        else if (val === 'plate') errs.push(`${at}: name "plate" is the nameplate's point; call the part something else`);
+        else if (names.has(val)) errs.push(`${at}: name ${repr(val)} is used by another part`);
+        else names.add(val);
+      } else if (kind === 'number') { if (!isNum(val)) errs.push(`${at}: ${key} must be a number (metres)`); else if (['w', 'h', 'd', 'len'].includes(key) && !(val > 0 && val <= 4)) errs.push(`${at}: ${key} ${val} is out of range (metres, over 0 and at most 4)`); }
+      else if (kind === 'bool') { if (typeof val !== 'boolean') errs.push(`${at}: ${key} must be true or false`); }
+      else if (kind === 'color') { if (typeof val !== 'string' || !COLOR_RE.test(val)) errs.push(`${at}: ${key} must be a colour like "#2f6fa8", not ${repr(val)}`); }
+      else if (Array.isArray(kind) && !kind.includes(val)) errs.push(`${at}: ${key} must be one of ${repr(kind)}, not ${repr(val)}`);
+    }
+  });
+};
 
 // Validate a "space" description; return [errors, warnings].
 const spaceCheck = (space, nzones) => {
@@ -205,6 +242,11 @@ const spaceCheck = (space, nzones) => {
         else if (Object.prototype.hasOwnProperty.call(seen, name)) errs.push(`${where}: name ${repr(name)} is already used in station ${seen[name]}`);
         else seen[name] = k;
       }
+      if (t === 'thing') {
+        if (get(it, 'parts') === undefined) errs.push(`${where}: needs "parts", what it is made of: [{ "type": "screen" }, ...] (references/compose.md)`);
+        for (const k of ['w', 'h', 'd']) if (isNum(get(it, k)) && !(it[k] >= 0.2 && it[k] <= 6)) errs.push(`${where}: ${k} ${it[k]} is out of range (metres, 0.2 to 6)`);
+        if (isNum(get(it, 'h')) && it.h > 3.4 && !outdoor) warns.push(`${where}: h ${it.h} is taller than most rooms; check it clears the ceiling`);
+      }
       for (const [key, val] of Object.entries(it)) {
         if (key === 'type' || key === 'name') continue;
         const kind = get(meta.options, key);
@@ -213,6 +255,10 @@ const spaceCheck = (space, nzones) => {
         } else if (Array.isArray(kind) && !kind.includes(val)) errs.push(`${where}: ${key} must be one of ${repr(kind)}, not ${repr(val)}`);
         else if (kind === 'bool' && typeof val !== 'boolean') errs.push(`${where}: ${key} must be true or false`);
         else if ((kind === 'int' || kind === 'number') && !isNum(val)) errs.push(`${where}: ${key} must be a number`);
+        else if (kind === 'color' && (typeof val !== 'string' || !COLOR_RE.test(val))) errs.push(`${where}: ${key} must be a colour like "#d9dcdf", not ${repr(val)}`);
+        else if (kind === 'text' && (typeof val !== 'string' || !val.trim())) errs.push(`${where}: ${key} must be a short text`);
+        else if (kind === 'text' && [...val].length > 16) warns.push(`${where}: ${key} ${repr(val)} is long for a nameplate; a few words read best`);
+        else if (kind === 'parts') thingCheck(val, meta, where, errs, warns);
         else if (kind === 'list') {
           if (!Array.isArray(val) || !val.every(v => typeof v === 'string')) { errs.push(`${where}: ${key} must be a list of names`); continue; }
           const lo = get(meta, 'min', 0), hi = get(meta, 'max', 6);
@@ -267,7 +313,7 @@ const spaceNames = space => {
         if (meta.carrier === 'book') out.push([k, t, n + '.L', 'surface'], [k, t, n + '.R', 'surface']);
       }
       out.push([k, t, n, 'point']);
-      const parts = [...(meta.parts || [])];
+      const parts = [...(meta.parts || [])], thingParts = [];
       if (['table', 'picnic', 'bench', 'beds'].includes(t) && get(it, 'people', { table: 3, picnic: 2, bench: 1, beds: 0 }[t]) === 0) {
         const i = parts.indexOf('people');
         if (i >= 0) parts.splice(i, 1);
@@ -275,7 +321,15 @@ const spaceNames = space => {
       // "when": { part: [option, default] }, a part that is there only while that option is on (desk person, rack cart)
       for (const [p, [opt, def]] of Object.entries(meta.when || {})) if (!truthy(get(it, opt, def)) && parts.includes(p)) parts.splice(parts.indexOf(p), 1);
       if (truthy(meta.list)) parts.push(...get(it, meta.list, get(meta, 'default', [])));
+      // a thing: each named part, an unnamed part that is the only one of its kind (by its type or kit element), the plate
+      if (t === 'thing' && Array.isArray(get(it, 'parts'))) {
+        const ps = it.parts.filter(isObj), kindOf = p => get(p, 'kit', get(p, 'type')), count = {};
+        ps.forEach(p => { if (!truthy(get(p, 'name')) && kindOf(p) !== 'wheels') count[kindOf(p)] = (count[kindOf(p)] || 0) + 1; });
+        ps.forEach(p => { const pn = truthy(get(p, 'name')) ? p.name : count[kindOf(p)] === 1 ? kindOf(p) : null; if (pn) thingParts.push([pn, kindOf(p)]); });
+        if (truthy(get(it, 'plate'))) thingParts.push(['plate', 'nameplate']);
+      }
       for (const p of parts) out.push([k, t, `${n}.${p}`, 'point']);
+      for (const [p, what] of thingParts) out.push([k, t, `${n}.${p}`, 'point', what]);
     }
   });
   return out;
@@ -314,11 +368,20 @@ const KIT_PACKS = fs.readdirSync(ENGINE).filter(f => /^kit-[a-z]+\.js$/.test(f))
   const src = readText(path.join(ENGINE, f));
   return { name: f.slice(4, -3), file: f, elements: [...src.matchAll(/\bE\.([A-Za-z]+) = function/g)].map(m => m[1]) };
 });
+// every kit element a part may be made from (kit.js and the packs), not the composed thing itself
+const kitElements = () => [...readText(path.join(ENGINE, 'kit.js')).matchAll(/\bE\.([A-Za-z]+) = function/g)].map(m => m[1])
+  .concat(...KIT_PACKS.map(kp => kp.elements)).filter(e => e !== 'thing');
 const packsFor = (sceneRef, sceneSrc, space) => {
   const spacePacks = [], kitPacks = new Set();
   if (sceneRef === 'space' && isObj(space)) {
     const types = new Set();
-    for (const st of get(space, 'stations') || []) for (const it of (isObj(st) ? get(st, 'items') : st) || []) if (isObj(it)) types.add(get(it, 'type'));
+    const els = new Set();
+    for (const st of get(space, 'stations') || []) for (const it of (isObj(st) ? get(st, 'items') : st) || []) if (isObj(it)) {
+      types.add(get(it, 'type'));
+      if (Array.isArray(get(it, 'parts'))) it.parts.forEach(p => { if (isObj(p) && typeof p.kit === 'string') els.add(p.kit); });
+    }
+    // a thing's part made from a pack's element (kit: 'robot') brings that pack
+    for (const kp of KIT_PACKS) if (kp.elements.some(e => els.has(e))) kitPacks.add(kp.name);
     for (const [name, pk] of Object.entries(CATALOG.packs || {})) {
       const uses = (pk.rooms || []).includes(get(space, 'room', 'meeting')) || [...types].some(t => get(get(CATALOG.items, t, {}), 'pack') === name);
       if (uses) { spacePacks.push(pk.file); (pk.kit || []).forEach(k => kitPacks.add(k)); }
@@ -327,6 +390,9 @@ const packsFor = (sceneRef, sceneSrc, space) => {
     // a scene of its own: a pack comes along when the scene builds one of its elements by name, kit.build('conveyor', ...)
     // (also .parts and .instanced); a name held in a variable is not seen, and kit.build then stops on an unknown element
     for (const kp of KIT_PACKS) if (kp.elements.some(e => new RegExp(`\\.(build|parts|instanced)\\(\\s*['"]${e}['"]`).test(sceneSrc))) kitPacks.add(kp.name);
+    // kit.compose(...) brings the compose pack; a part made from a pack's element (kit: 'robot') brings that pack too
+    if (/\bkit\.compose\s*\(/.test(sceneSrc)) kitPacks.add('compose');
+    if (kitPacks.has('compose')) for (const kp of KIT_PACKS) if (kp.elements.some(e => new RegExp(`\\bkit\\s*:\\s*['"]${e}['"]`).test(sceneSrc))) kitPacks.add(kp.name);
   }
   return { kit: KIT_PACKS.filter(kp => kitPacks.has(kp.name)).map(kp => kp.file), space: spacePacks };
 };
@@ -381,6 +447,11 @@ const build = (cfg, cfgDir, v) => {
     for (const w of warns) console.log('build: space:', w);
     if (errs.length) die('the space description has problems (references/space.md):\n  ' + errs.join('\n  '));
     runtimeCfg.space = { ...space, used: spaceUsed(text, space) };
+    // a nameplate shows words the slides already use (the deck's text is frozen; new words need the author's say)
+    const plain = text.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ');
+    for (const st of get(space, 'stations') || []) for (const it of (isObj(st) ? get(st, 'items') : st) || [])
+      if (isObj(it) && it.type === 'thing' && typeof it.plate === 'string' && it.plate.trim() && !plain.includes(it.plate.trim()))
+        console.log(`build: space: thing ${repr(get(it, 'name', ''))}: plate ${repr(it.plate)} is not in the deck's words; a nameplate repeats words the slides use (the thing's name as they write it, or a station or step name), or ask the author first`);
   }
   const sceneFile = scenePath(sceneRef, cfgDir);
   const [errors, warnings] = lint(sceneFile);
@@ -441,9 +512,9 @@ const main = () => {
       const zones = get(v, 'zones', get(cfg, 'zones', []));
       console.log(`${v.name}:`);
       let last = null;
-      for (const [k, t, n, kind] of spaceNames(space)) {
+      for (const [k, t, n, kind, what] of spaceNames(space)) {
         if (k !== last) { console.log(`  station ${k} (${k < zones.length ? zones[k].label : '?'})`); last = k; }
-        console.log(`    ${kind === 'surface' ? 'data-on' : 'data-at'}="${n}"   (${t})`);
+        console.log(`    ${kind === 'surface' ? 'data-on' : 'data-at'}="${n}"   (${t}${what ? ': ' + what : ''})`);
       }
     }
     return;

@@ -181,13 +181,13 @@ Write `zones`, `order` and `renumber`, then set `wizard.step = 4`.
 ## Step 4: samples
 
 1. Prepare the scene.
-   - **Space:** write `space` into `3deck.json` by `references/space.md`: one station per zone, items for the things the pages talk about, each named after what it holds. Nothing else: the engine frames every page.
+   - **Space:** write `space` into `3deck.json` by `references/space.md`: one station per zone, items for the things the pages talk about, each named after what it holds. A piece of equipment the catalog lacks is a `thing` put together from parts (`references/compose.md`). Nothing else: the engine frames every page.
    - **Ready-made:**
      - Set `scene` to `builtin:<name>` and tune `look` (colours, `frame`, fog).
      - Give each zone a `mark` so that each landmark matches its chapter's topic. Every scene documents its marks at the top of its file.
    - **New metaphor:** read `references/pitfalls.md` and `references/scene-contract.md` first. Then:
      - Start from `assets/scenes/_template.js`.
-     - Build the landmarks from kit elements (`api.kit`: lamps, windows, screens, solar arrays, trees, signs, people, …) instead of loose boxes.
+     - Build the landmarks from kit elements (`api.kit`: lamps, windows, screens, solar arrays, trees, signs, people, …) instead of loose boxes; a piece of equipment the kit lacks is `api.kit.compose` (`references/compose.md`).
      - Move things only through `api.motion`.
      - Draw halos with `api.glow` or `api.radialTex`.
      - Return a `subject` from `view(at)`.
@@ -308,12 +308,13 @@ Every script runs on Node.js 22+ and needs no packages; `verify.mjs` also needs 
 | `scripts/build.mjs` | flat deck + engine + scene → one HTML file (runs `lint.mjs` on the scene) |
 | `scripts/lint.mjs` | static checks on scene code for known pitfalls |
 | `scripts/verify.mjs` | verify in Chrome and take screenshots; writes `sheet.png` and `report.json` |
-| `assets/engine/` | slide runtime and text motion (`runtime.*`), charts drawn from tables (`chart.*`), 3D stage and cues (`stage.*`), element kit and bounded motion (`kit.js`; factory elements in `kit-industry.js`, bundled only into decks that use them), content on scene objects (`anchor.*`), rooms built from a description (`space.js`, its catalog `space.json`; the factory hall in `space-factory.js`) |
+| `assets/engine/` | slide runtime and text motion (`runtime.*`), charts drawn from tables (`chart.*`), 3D stage and cues (`stage.*`), element kit and bounded motion (`kit.js`; factory elements in `kit-industry.js` and things put together from parts in `kit-compose.js`, each bundled only into decks that use them), content on scene objects (`anchor.*`), rooms built from a description (`space.js`, its catalog `space.json`; the factory hall in `space-factory.js`, the `thing` item in `space-thing.js`) |
 | `assets/scenes/` | ready-made scenes: `tower`, `deepspace`, `meadow`, `rain`, `toon` (and the older studio `interior`; prefer a space for rooms); `_template.js` starts a new one |
 | `assets/deck-starter.html` | starting style for a flat deck |
 | `references/deck-format.md` | the flat deck format and how to import |
 | `references/config.md` | `3deck.json` fields |
 | `references/space.md` | a room from a description: the items, the names they offer, and how to choose them from the content |
+| `references/compose.md` | a thing the catalog and the kit lack, put together from a body and parts: bodies, part types, where they go, examples |
 | `references/metaphors.md` | scene metaphors: what each suits, where chapters go |
 | `references/look.md` | visual rules per style and the screenshot checklist |
 | `references/scene-contract.md` | the interface a scene implements, and the kit |

@@ -191,6 +191,8 @@ Factory, warehouse and dock elements come in a pack (`kit-industry.js`). `build.
 | `bin` | An open plastic tote, 0.6 x 0.4 x 0.3. `color` (blue; red for rejects), `label`, `w`, `d`, `h` |
 | `cart` | A picking trolley, two shelves of bins, a push handle at -X. `bins` (3 a shelf) |
 
+A thing the kit lacks (an analyser, a scanner, a kiosk, a tank) is composed from a body and parts: `api.kit.compose({ name, body, w, h, d, color, parts, plate, position, yaw, style })` returns a group and registers `api.point(name)`, `name.<part>` and `name.plate` (`compose.md`). `build.mjs` bundles that pack when the scene writes `kit.compose(`.
+
 ### Content surfaces
 
 An element that can carry slide content takes `surface: '<name>'` (`frame`, `board`, `book`, `screen`, `plaque`, `sign`). It then draws a blank face and registers a rectangle through `api.surface(name, object3D, { w, h, kind })` (skipped when `api.surface` does not exist). The rectangle is centred in the object's local space and faces +Z. `kind` is `frame`, `board`, `screen`, `plaque` or `paper`. A book registers two page surfaces, `<name>.L` and `<name>.R`, each with `reveal(t)` that calls `book.open(t)`.

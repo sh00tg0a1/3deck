@@ -824,7 +824,8 @@ window.D3KIT = function (THREE, api) {
   var vec = function (a, S) { return new V3(a[0] * S, a[1] * S, a[2] * S); };
 
   // element packs (kit-*.js): build.mjs bundles one only into a deck that uses its elements; each adds them to E
-  (window.D3KIT_PACKS || []).forEach(function (pack) { pack(E); });
+  kit.tex = { screen: screenTex, sign: signTex };
+  (window.D3KIT_PACKS || []).forEach(function (pack) { pack(E, kit, api); });
   kit.names = Object.keys(E);
   kit.parts = function (name, opts) { return solve(name, opts); };
 
@@ -898,6 +899,7 @@ window.D3KIT = function (THREE, api) {
       if (o.pose === 'walk' && o.animate !== false) kit.gait(g, { speed: o.speed || 0.7 });
       else if (o.idle !== false && api.motion && api.motion.breathe) api.motion.breathe(g, { amp: 0.008, speed: 0.5 });
     }
+    g.userData.points = parts.coll.points;
     if (o.position) g.position.fromArray(o.position);
     if (o.yaw) g.rotation.y = o.yaw * PI / 180;
     return g;

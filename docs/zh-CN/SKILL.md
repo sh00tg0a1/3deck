@@ -187,13 +187,13 @@ node scripts/outline.mjs <flat.html> --init 3deck.json
 ## 第 4 步：样张
 
 1. 准备场景。
-   - **空间：** 按 [`references/space.md`](references/space.md) 把 `space` 写进 `3deck.json`：每个分区一个站点，页面讲到的东西各放一件物品，每件物品按它装的内容命名。不用写别的，引擎会为每一页取景。
+   - **空间：** 按 [`references/space.md`](references/space.md) 把 `space` 写进 `3deck.json`：每个分区一个站点，页面讲到的东西各放一件物品，每件物品按它装的内容命名。目录里没有的设备，用零件拼一个 `thing`（见 [`references/compose.md`](references/compose.md)）。不用写别的，引擎会为每一页取景。
    - **现成的：**
      - 把 `scene` 设为 `builtin:<name>`，调 `look`（颜色、`frame`、雾）。
      - 给每个分区设一个 `mark`，让每个地标和所在章的主题对得上。各场景在文件顶部写明了自己支持的 mark。
    - **新比喻：** 先读 [`references/pitfalls.md`](references/pitfalls.md) 和 [`references/scene-contract.md`](references/scene-contract.md)。然后：
      - 从 `assets/scenes/_template.js` 开始。
-     - 用套件元素（`api.kit`：灯、窗、屏幕、太阳能板阵列、树、标牌、人物等）搭地标，不用零散的方块。
+     - 用套件元素（`api.kit`：灯、窗、屏幕、太阳能板阵列、树、标牌、人物等）搭地标，不用零散的方块；套件里没有的设备用 `api.kit.compose` 拼（见 [`references/compose.md`](references/compose.md)）。
      - 物体只通过 `api.motion` 运动。
      - 光晕用 `api.glow` 或 `api.radialTex` 画。
      - 在 `view(at)` 里返回 `subject`。
@@ -313,12 +313,13 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 | [`scripts/build.mjs`](../../skills/3deck/scripts/build.mjs) | 平面版 + 引擎 + 场景 → 单个 HTML 文件（对场景运行 `lint.mjs`） |
 | [`scripts/lint.mjs`](../../skills/3deck/scripts/lint.mjs) | 对场景代码做静态检查，找出已知的坑 |
 | [`scripts/verify.mjs`](../../skills/3deck/scripts/verify.mjs) | 在 Chrome 里验收并截图，写出 `sheet.png` 和 `report.json` |
-| [`assets/engine/`](../../skills/3deck/assets/engine/) | 翻页运行时和文字动效（`runtime.*`）、由表格画出的图表（`chart.*`）、3D 舞台和联动（`stage.*`）、元素套件和有界运动（`kit.js`；工厂元素在 `kit-industry.js`，只打进用到它们的演示）、场景物体上的内容（`anchor.*`）、由描述搭出的房间（`space.js`，目录在 `space.json`；厂房在 `space-factory.js`） |
+| [`assets/engine/`](../../skills/3deck/assets/engine/) | 翻页运行时和文字动效（`runtime.*`）、由表格画出的图表（`chart.*`）、3D 舞台和联动（`stage.*`）、元素套件和有界运动（`kit.js`；工厂元素在 `kit-industry.js`，用零件拼的东西在 `kit-compose.js`，都只打进用到它们的演示）、场景物体上的内容（`anchor.*`）、由描述搭出的房间（`space.js`，目录在 `space.json`；厂房在 `space-factory.js`，`thing` 物品在 `space-thing.js`） |
 | [`assets/scenes/`](../../skills/3deck/assets/scenes/) | 现成场景：`tower`、`deepspace`、`meadow`、`rain`、`toon`（以及较早的工作室 `interior`；房间优先用空间）；`_template.js` 用来新做一个 |
 | [`assets/deck-starter.html`](../../skills/3deck/assets/deck-starter.html) | 平面版的起始样式 |
 | [`references/deck-format.md`](references/deck-format.md) | 平面版格式和导入方法 |
 | [`references/config.md`](references/config.md) | `3deck.json` 的字段 |
 | [`references/space.md`](references/space.md) | 由描述搭出的房间：有哪些物品、它们提供的名字，以及怎样根据内容选物品 |
+| [`references/compose.md`](references/compose.md) | 目录和套件里都没有的东西，用主体加零件拼出来：主体、零件类型、各自放在哪、例子 |
 | [`references/metaphors.md`](references/metaphors.md) | 场景比喻：各自适合什么、章节放哪里 |
 | [`references/look.md`](references/look.md) | 各风格的视觉规则和截图检查表 |
 | [`references/scene-contract.md`](references/scene-contract.md) | 场景要实现的接口，以及套件 |

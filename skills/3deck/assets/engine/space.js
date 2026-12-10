@@ -995,7 +995,7 @@ window.D3SCENE = function (THREE, api) {
   PACKS.forEach(function (p) { if (p.items) p.items(ctx); });
 
   // ---------- layout: one station per zone, along the back wall ----------
-  var slotOf = function (it) { return it.type === 'board' && it.stand ? 'side' : SLOT[it.type] || { table: 'front', person: 'front', desk: 'side', lounge: 'side', plant: 'side', shelf: 'side', book: 'side',
+  var slotOf = function (it) { return it.type === 'board' && it.stand ? 'side' : (typeof SLOT[it.type] === 'function' ? SLOT[it.type](it) : SLOT[it.type]) || { table: 'front', person: 'front', desk: 'side', lounge: 'side', plant: 'side', shelf: 'side', book: 'side',
     beds: 'front', bench: 'front', picnic: 'front', flowers: 'front', floor: 'front', sky: 'sky', shed: 'side', tap: 'side', compost: 'side', tools: 'side', tree: 'side', lamp: 'side' }[it.type] || 'wall'; };
   var GAP = 1.4;
   var stations = [];

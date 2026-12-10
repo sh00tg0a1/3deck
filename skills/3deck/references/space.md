@@ -106,6 +106,12 @@ In a `factory` the indoor items above fit too (a `display` hangs on a steel pane
 
 A factory deck carries the factory parts (about 37 KB); a deck in any other room carries none of them.
 
+For a thing none of these is (an analyser, a centrifuge, a scanner, a kiosk, a tank), any room takes a `thing`: a body and the parts that say what it is, put together by the engine (`compose.md`):
+
+| Item | Slot | Carries a page (`data-on`) | Points (`data-at`) | Options |
+| --- | --- | --- | --- | --- |
+| `thing` | side (`"slot": "front"`: in the room) | no | `name`, `name.<part>` for each named part (or the only part of its type), `.plate` | `body`, `w`, `h`, `d`, `color`, `parts` (required), `plate`: see `compose.md` |
+
 `node scripts/build.mjs 3deck.json --names` lists every name the room offers, station by station.
 
 ## From the content to the place
@@ -140,6 +146,7 @@ Do this in wizard step 2 when the user names no scene. Use the user's language f
      - outdoors, a meeting or a plan made together: a `picnic` table with `papers`
      - in a factory, the steps of a process: a `line`, with a step per point and who works it (`by`)
      - in a factory, a machine and its state: a `machine`; stock and picking: a `rack` (`cart` for the trolley); goods ready to go: `pallets` (`.forklift`); loading and shipping: a `dock` (`.truck`); checking and rejects: an `inspect` bench (`.piece`, `.ok`, `.ng`)
+     - a piece of equipment or an object that none of these is (an analyser and its inlet, a kiosk and its ticket slot, a tank and its gauge): a `thing`, its parts named after the points (`compose.md`)
    - A thing that is in the room but not on a page (a shelf, a plant) is scenery. At most one per station.
 4. **Keep each station small:** one main item, and one or two beside it. A station with five items is too wide for the camera to show well. Two pages of words in one zone means two carriers at that station, and at most one more thing beside them.
 5. **Vary the carriers.** Pages that all sit on the same kind of carrier look like one slide repeated, however good each is. Mix kinds across the talk: indoors a whiteboard, a display, a mobile board (`"stand": true`), a glass board, a poster, words on the floor; outdoors a notice board, an A-frame (`"style": "aframe"`), a post sign, words on the ground, words in the sky. The cover, the end and a page with nothing to sit on can lean back (`data-lean`, `references/deck-format.md`). A page about things you can see (a plot, a tap, a bed of herbs) is better as callouts on those things than as a list on a board. `build.mjs` notes three in a row of the same kind.
@@ -170,7 +177,7 @@ Show the user the result as a table (station, items, what each page sits on) bef
 ## Limits
 
 - One place, one back wall or edge. A talk that moves between places (outside to inside, street to office) needs a ready-made scene or a new one.
-- No custom furniture. If an item is missing, use the closest one and say so to the user, or write a scene (`scene-contract.md`); the kit elements there can be placed by hand, the factory ones included (`conveyor`, `machine`, `robot`, `rack`, `pallet`, `forklift`, `truck`, `workbench`, `bin`, `cart`).
+- No custom furniture beyond a `thing`. A piece of equipment that is missing is a `thing` (`compose.md`); anything it cannot describe (a place that moves, a crowd, a vehicle on the move) needs a scene (`scene-contract.md`), where the kit elements can be placed by hand, the factory ones included (`conveyor`, `machine`, `robot`, `rack`, `pallet`, `forklift`, `truck`, `workbench`, `bin`, `cart`).
 - `office` has pale walls in any light, and `day` brightens every room and every outdoor place. Pages on carriers are fine there (the ink follows the carrier), and the engine lays a shade under the cover's and the end's words and under a callout page's bare title, as deep as the picture behind them needs (verify `contrast` measures it). A content page that floats with bare white text needs a glass panel behind it (`look.md`). Pick the place by the content first; the light can follow the mood.
 - A failing check on a space (`path`, `depth`, `carrier`) points at the engine, not at your description: the engine places everything and moves the camera. Keep the items that fit the content; do not swap a board for a screen to quiet a check. Report the check and the slide to the user.
 - A `presenter` stands at the left of the board. On a page with many words the camera comes close and may cut the person off: give presenters to boards whose pages are short.

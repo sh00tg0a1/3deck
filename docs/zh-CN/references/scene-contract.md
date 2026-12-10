@@ -195,6 +195,8 @@ var forest = api.kit.instanced('tree', { style: 'toon' }, [{ x: 4, z: 2, ry: 1.2
 | `bin` | 敞口塑料周转箱，0.6 x 0.4 x 0.3。`color`（蓝色；不良品用红色）、`label`、`w`、`d`、`h` |
 | `cart` | 拣货车，两层放着周转箱，推把在 -X 端。`bins`（每层 3 个） |
 
+套件里没有的设备（分析仪、扫描设备、取号机、储罐）用主体加零件拼出来：`api.kit.compose({ name, body, w, h, d, color, parts, plate, position, yaw, style })` 返回一个组，并登记 `api.point(name)`、`name.<零件>` 和 `name.plate`（见 [`compose.md`](compose.md)）。场景里写了 `kit.compose(` 时，`build.mjs` 会打包这个零件包。
+
 ### 内容表面
 
 能承载幻灯片内容的元素带有 `surface: '<name>'`（`frame`、`board`、`book`、`screen`、`plaque`、`sign`）。这时它画一个空白的面，并通过 `api.surface(name, object3D, { w, h, kind })` 注册一个矩形（`api.surface` 不存在时跳过）。矩形居中在物体的局部空间里，朝向 +Z。`kind` 是 `frame`、`board`、`screen`、`plaque` 或 `paper`。书会注册两个页面表面，`<name>.L` 和 `<name>.R`，各带一个 `reveal(t)`，它调用 `book.open(t)`。

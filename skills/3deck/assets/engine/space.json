@@ -481,6 +481,90 @@
       "options": {
         "person": "bool"
       }
+    },
+    "thing": {
+      "slot": "side",
+      "pack": "compose",
+      "about": "something the catalog does not have (an analyser, a scanner, a kiosk, a tank), put together from a body and parts by the engine: references/compose.md. It stands against the back wall, or in the room with slot: front. Points: name, name.<part> for each named part (an unnamed part that is the only one of its kind is name.<type>), name.plate when it has a plate",
+      "options": {
+        "body": [
+          "box",
+          "cabinet",
+          "console",
+          "cylinder",
+          "drum",
+          "ring",
+          "dome",
+          "frame",
+          "table"
+        ],
+        "w": "number",
+        "h": "number",
+        "d": "number",
+        "color": "color",
+        "plate": "text",
+        "parts": "parts",
+        "slot": [
+          "side",
+          "front"
+        ],
+        "shelves": "int"
+      },
+      "faces": [
+        "front",
+        "back",
+        "left",
+        "right",
+        "top"
+      ],
+      "part_types": [
+        "screen",
+        "window",
+        "door",
+        "panel",
+        "lights",
+        "lamp",
+        "vent",
+        "handle",
+        "slot",
+        "tray",
+        "stripe",
+        "label",
+        "box",
+        "cylinder",
+        "sphere",
+        "pipe",
+        "wheels"
+      ],
+      "part_options": {
+        "type": "type",
+        "kit": "kit",
+        "face": "face",
+        "at": "at",
+        "name": "name",
+        "out": "number",
+        "yaw": "number",
+        "w": "number",
+        "h": "number",
+        "d": "number",
+        "len": "number",
+        "color": "color",
+        "color2": "color",
+        "content": [
+          "dashboard",
+          "chart",
+          "doc",
+          "blank"
+        ],
+        "status": [
+          "run",
+          "wait",
+          "stop"
+        ],
+        "up": "bool",
+        "down": "bool"
+      },
+      "max_parts": 10
     }
   },
   "outdoor": [
@@ -497,6 +581,13 @@
       "rooms": [
         "factory"
       ]
+    },
+    "compose": {
+      "file": "space-thing.js",
+      "kit": [
+        "compose"
+      ],
+      "rooms": []
     }
   }
 }
