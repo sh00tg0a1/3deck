@@ -940,8 +940,9 @@ window.D3SCENE = function (THREE, api) {
 
   // ---------- words on the floor and in the sky ----------
   // floor: a page printed on the floor or the ground in front of the station, read standing at its foot, looking down
-  // (anchor.js shoots a face that lies flat that way). On a lawn the words are painted straight on the grass; on a floor or
-  // paving they sit on a dark inlay edged with a thin line of light, so they read on any floor and in any light.
+  // (anchor.js shoots a face that lies flat that way). On a lawn the words are painted straight on the grass over a soft dark
+  // patch (opts.shade); on a floor or paving they sit on a dark inlay edged with a thin line of light, so they read on any floor
+  // and in any light.
   W.floor = function (o) { return (o.w || 3.2) + 0.3; };
   D.floor = function (o) { return (o.d || (o.w || 3.2) * 0.6); };
   B.floor = function (o) {
@@ -954,7 +955,7 @@ window.D3SCENE = function (THREE, api) {
     }
     if (carrier && api.surface) {
       var an = anchorAt(0, 0.014, 0); an.rotation.order = 'YXZ'; an.rotation.set(-PI / 2, FY, 0);
-      api.surface(o.name, an, { w: w - 0.2, h: d - 0.2, kind: 'floor', tone: 'dark', shot: { fill: 0.45, max: 0.68 } });   // the whole inlay stays in the picture
+      api.surface(o.name, an, { w: w - 0.2, h: d - 0.2, kind: 'floor', tone: 'dark', shade: lawn, shot: { fill: 0.45, max: 0.68 } });   // the whole inlay stays in the picture
     } else if (!lawn) box('glow', F.cove || '#8FB4E8', w * 0.5, 0.004, 0.02, 0, 0.01, 0, 0, 0.001);
     pt(o.name, 0, 0.02, 0, Math.max(w, d) * 0.5);
     return { focus: [0, 0.1, 0], r: Math.max(w, d) * 0.6, lamp: [0, 2.6, 0.6] };

@@ -123,7 +123,8 @@
         tone: o.tone === 'dark' || o.tone === 'light' ? o.tone : '',
         reveal: typeof o.reveal === 'function' ? o.reveal : null, rv: 0, base: 0, last: -1,
         offset: o.offset && o.offset.length >= 3 ? [+o.offset[0] || 0, +o.offset[1] || 0, +o.offset[2] || 0] : null,
-        shot: o.shot && typeof o.shot === 'object' ? o.shot : null
+        shot: o.shot && typeof o.shot === 'object' ? o.shot : null,
+        shade: !!o.shade   // words painted straight on a mid-tone ground (a lawn): a soft dark patch under them keeps them legible
       });
     };
     // A pin for callouts: a world position, or an object whose world position it follows (opts.at: a local offset).
@@ -281,6 +282,7 @@
       el.classList.add('d3-anch');
       if (it.skinName) el.classList.add('d3-skin-' + it.skinName);
       el.classList.add('d3-tone-' + sniffTone(s));
+      el.classList.toggle('d3-shaded', !!s.shade);
       var n = topOf(it);
       n.classList.add('d3-anc');
       it.slide.classList.add('d3-hasanch');
@@ -437,6 +439,47 @@
       it.ext = { x0: m.x0 - pad, y0: m.y0 - pad, ex: m.x1 - m.x0 + 2 * pad, ey: m.y1 - m.y0 + 2 * pad };
       it.eff = effOf(it);
     };
+    // the share of the open face the fitted content covers
+    var fillOf = function (it) {
+      var g = Math.min(it.sz.ww * (1 - 2 * MARGIN) / it.ext.ex, it.sz.hw * (1 - 2 * MARGIN) / it.ext.ey, it.kcap || Infinity);
+      return it.ext.ex * g * it.ext.ey * g / (it.sz.ww * it.sz.hw);
+    };
+    // the share of the fitted extent the words themselves cover (the box round every line of text and every chart or picture),
+    // measured flat, with the surface's transform lifted for the moment
+    var inkOf = function (it) {
+      var el = it.el, tf = el.style.transform, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, rg = document.createRange();
+      el.style.transform = 'none';
+      var grow = function (r) { if (r.width > 1 && r.height > 1) { x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); } };
+      var tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, k = el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1;
+      while ((n = tw.nextNode())) if (n.nodeValue.trim()) { rg.selectNodeContents(n); [].forEach.call(rg.getClientRects(), grow); }
+      [].forEach.call(el.querySelectorAll('svg, img, canvas, video'), function (e) { grow(e.getBoundingClientRect()); });
+      el.style.transform = tf;
+      return x1 > x0 ? Math.min(1, (x1 - x0) * (y1 - y0) / (k * k) / (it.ext.ex * it.ext.ey)) : 1;
+    };
+    // A panel with a width of its own (a list at width:720px) holds the block at that width. Its lines may be much shorter than
+    // the panel, and on a tall face that leaves a strip of words across a bare board. When the words cover less than INK of the
+    // face, every element that stays wider than the narrowest reflow lets go of its width and the content reflows to the face's
+    // shape. The new fit is kept when the words cover clearly more of the face and the smallest text stays readable (READ, or
+    // its size before if it was smaller); otherwise the widths come back. Tried again at every refit: web fonts arriving
+    // change the measure.
+    var INK = 0.5;
+    var loosen = function (it) {
+      if (it.loose) return;
+      var was = fillOf(it) * inkOf(it), effWas = it.eff;
+      if (was >= INK) return;
+      var el = it.el, held = [];
+      measure(el, WMIN, !!it.s.parts);
+      [].forEach.call(el.getElementsByTagName('*'), function (d) {
+        if (/^(svg|img|canvas|video|table)$/i.test(d.tagName) || (d.parentElement && d.parentElement.closest('svg, table'))) return;
+        if (d.offsetWidth > WMIN + 2) held.push([d, d.getAttribute('style')]);
+      });
+      held.forEach(function (h) { h[0].style.setProperty('width', 'auto', 'important'); h[0].style.setProperty('max-width', '100%', 'important'); });
+      fitRun(it, it.s);   // also puts the element back at its chosen width after the narrow measure
+      if (held.length && fillOf(it) * inkOf(it) > was * 1.15 && it.eff >= Math.min(READ, effWas)) { it.loose = true; return; }
+      held.forEach(function (h) { if (h[1] == null) h[0].removeAttribute('style'); else h[0].setAttribute('style', h[1]); });
+      if (held.length) fitRun(it, it.s);
+      it.loose = false;
+    };
     var fitItem = function (it) {
       if (it.fitted || it.state < 1) return;
       it.fitted = true;
@@ -460,6 +503,7 @@
             else it.promoted = true;
           }
         }
+        loosen(it);
       }
       if (it.minFont && it.eff < READ) {
         var hint = !it.s.parts && /\.[LR]$/.test(it.s.name) ? ' Use data-on="' + it.s.name.replace(/\.[LR]$/, '') + '" for the whole spread, or cut the text' : ' Cut the text or use a bigger surface';
@@ -771,8 +815,11 @@
         out.push((cx / cw * 0.5 + 0.5) * W, (0.5 - cy / cw * 0.5) * H);
       };
       for (i = 0; i < 4; i++) proj(lx[i], ly[i], q);
-      var occ = [];
+      var occ = [], face = [];
       [[mx0, my1], [mx1, my1], [mx1, my0], [mx0, my0]].forEach(function (c) { proj(c[0], c[1], occ); });
+      var bh = behind;   // the whole face, for verify; a corner of a big face behind the camera says nothing about the words
+      [[bb[0], bb[3]], [bb[2], bb[3]], [bb[2], bb[1]], [bb[0], bb[1]]].forEach(function (c) { proj(c[0], c[1], face); });
+      behind = bh;
       var T = null;
       if (!behind && ew && eh && pos) {
         var Hs = squareToQuad(q);
@@ -782,7 +829,7 @@
           T = mul3(mul3(A, Hs), [1 / ext.ex, 0, -ext.x0 / ext.ex, 0, 1 / ext.ey, -ext.y0 / ext.ey, 0, 0, 1]);
         }
       }
-      var alpha = 0, rv = rvOf(s), info = it.info = { quad: q, occ: occ, behind: behind, cos: 0, size: 0, alpha: 0, rv: rv, amb: amb };
+      var alpha = 0, rv = rvOf(s), info = it.info = { quad: q, face: face, occ: occ, behind: behind, cos: 0, size: 0, alpha: 0, rv: rv, amb: amb };
       if (T) {
         var vx = cam.position.x - C.x, vy = cam.position.y - C.y, vz = cam.position.z - C.z, dist = Math.hypot(vx, vy, vz) || 1;
         var cos = (N.x * vx + N.y * vy + N.z * vz) / dist;
@@ -1133,7 +1180,7 @@
         return items.map(function (it) {
           var r = it.el.getBoundingClientRect();
           return { k: it.k, name: it.name, surface: it.s && it.s.name, ok: it.state > 0, el: it.el, info: it.info, eff: it.eff, minPx: it.eff, fit: it.mode,
-            promoted: !!it.promoted, tone: it.el.className.replace(/.*d3-tone-(\w+).*/, '$1'), rect: { l: r.left, t: r.top, r: r.right, b: r.bottom },
+            promoted: !!it.promoted, loose: !!it.loose, tone: it.el.className.replace(/.*d3-tone-(\w+).*/, '$1'), rect: { l: r.left, t: r.top, r: r.right, b: r.bottom },
             fill: it.fill, area: areaOf(it), cover: coverOf(it) };
         });
       },

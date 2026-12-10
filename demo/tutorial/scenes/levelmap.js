@@ -591,5 +591,6 @@ window.D3SCENE = function (THREE, api) {
     return { x: O.x + 3, y: 1.5, z: O.z - 3, d: 20, yaw: -8, pitch: 22, fx: 0.72, subject: { x: O.x + 3, y: 1.5, z: O.z - 3, r: 6 } };
   };
 
-  return { view: view };
+  // the talk hops from the map to a level and back on purpose, so most turns fade instead of flying
+  return { view: view, cuts: true };
 };

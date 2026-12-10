@@ -74,7 +74,7 @@ Some items belong indoors and some outdoors; `build.mjs` stops on a mismatch and
 | `plant` | side | no | `name` | |
 | `table` | front | no | `name`, `.people` (if anyone sits), `.<prop>` for each prop | `seats` 4–12 (8); `people` (3); `props`: any of `laptop`, `pad`, `cup`, `phone`, `papers` (default `laptop`, `pad`, `cup`) |
 | `person` | front | no | `name` | `pose`: `stand`/`point` (points at the station's first wall item) |
-| `floor` | front | yes (words on the floor) | `name` | `w` (metres, default 3.2), `d` (default 0.6 × `w`). Indoors and on paving: a dark inlay edged with a thin line of light; on a lawn the words are painted on the grass. Fits every room |
+| `floor` | front | yes (words on the floor) | `name` | `w` (metres, default 3.2), `d` (default 0.6 × `w`). Indoors and on paving: a dark inlay edged with a thin line of light; on a lawn the words are painted on the grass over a soft dark patch, so light letters stay legible. Fits every room |
 
 Those are indoor items, except `poster`, `plant`, `person` and `floor`, which go anywhere. Outdoors:
 

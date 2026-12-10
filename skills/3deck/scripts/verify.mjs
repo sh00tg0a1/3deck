@@ -2,7 +2,7 @@
 // 3deck verify: open a built deck in Chrome and check it before anyone sees it.
 //
 // usage: node verify.mjs <built.html> --source <flat deck.html> [--out <dir>] [--headed] [--shots-only] [--all]
-//                        [--dpr N] [--skip calm,depth,clear,contrast,path,comfort,place,read,carrier,sync,focus]
+//                        [--dpr N] [--skip calm,depth,clear,frame,contrast,path,comfort,place,read,carrier,sync,focus]
 //
 // Checks (each prints PASS/FAIL; exit code 1 if any fails):
 //   text      every slide's words equal the flat deck's (after the config's renumber pairs)
@@ -14,13 +14,16 @@
 //   calm      ambient motion is small: with the camera drift off, two 3D-only frames 1.5 s apart barely differ
 //   depth     no two faces fight for the same depth (z-fighting, which flickers as the camera moves), on every slide
 //   clear     the scene's subject (view().subject) is not hidden behind text cards (SKIP when a scene gives none)
-//   contrast  the cover and the end: each line of their words stands clear of the scene behind it (ratio 3:1 or more)
+//   frame     every slide shows a world: the scene's things stand at least ~a third of the frame's height, not a thin strip
+//   contrast  words with no card under them (cover, end, bare titles, words on the ground or in the sky) stand clear of the
+//             scene behind them (3:1 for large type, 4.5:1 for smaller lines on the ground or sky)
 //   path      camera moves between zones stay continuous: no flat/dark frame, no jump in average colour
-//   comfort   every page turn's camera move stays under the comfort limits (turn rate, travel, subject swing); long moves dissolve
+//   comfort   every page turn's camera move stays under the comfort limits (turn rate, travel, subject swing); long moves
+//             dissolve, and at most 60% of the page turns may (unless the scene says cuts: true)
 //   place     with "text": "world", every content page anchors its words (data-on / data-at), leans back (data-lean), is a chart or cues the scene, or says data-float
 //   read      anchored text is at least 14 px at 1280x720
-//   carrier   a page on a carrier (data-on) is shot in its surroundings (its words cover at most ~half the frame) and
-//             nothing in the scene stands in front of its words
+//   carrier   a page on a carrier (data-on) is shot in its surroundings (its words cover at most ~half the frame), its words
+//             fill the face (at least half its height, 30% of it), and nothing in the scene stands in front of its words
 //   sync      arriving at a callout page, each callout box comes in with its words, not while the camera is still flying
 //   focus     with a real mouse: pointing at a linked element (data-cue, a chart row) or at its point in the scene focuses it
 //             and sets its cues; a click pins the focus, a click on nothing lets it go
@@ -43,7 +46,7 @@ const shotsOnly = argv.includes('--shots-only');
 const dpr = Math.max(1, +opt('--dpr', 1) || 1);    // device pixel ratio; 2 shows what a Retina GPU draws
 const skip = new Set(String(opt('--skip', '')).split(',').map(x => x.trim()).filter(Boolean));
 const only = opt('--only') ? String(opt('--only')).split(',').map(x => x.trim()) : null;   // just these visual checks, for iterating
-const VISUAL = ['calm', 'depth', 'clear', 'contrast', 'path', 'comfort', 'place', 'read', 'carrier', 'sync', 'focus'];
+const VISUAL = ['calm', 'depth', 'clear', 'frame', 'contrast', 'path', 'comfort', 'place', 'read', 'carrier', 'sync', 'focus'];
 const byOnly = new Set(); if (only) for (const n of VISUAL) if (!only.includes(n)) { skip.add(n); byOnly.add(n); }
 const allShots = argv.includes('--all');   // screenshot every slide, not just the first page of each zone
 fs.mkdirSync(out, { recursive: true });
@@ -59,16 +62,14 @@ const chromePath = () => {
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), '3deck-'));
+// DevTools over a pipe (Chrome reads fd 3, writes fd 4, one JSON message per NUL), not a WebSocket: Node's built-in WebSocket
+// drops the whole connection on any message over 4 MiB, and a leafy deck's screenshot at --dpr 2 or its contact sheet is bigger
 const chrome = spawn(chromePath(), [
-  ...(headed ? [] : ['--headless=new']), '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+  ...(headed ? [] : ['--headless=new']), '--remote-debugging-pipe', `--user-data-dir=${profile}`,
   '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio',
   '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--window-size=1280,720', 'about:blank'
-], { stdio: 'ignore' });
-let port = 0;
-for (let k = 0; k < 100 && !port; k++) {
-  await sleep(100);
-  try { port = +fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {}
-}
+], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+const toChrome = chrome.stdio[3], fromChrome = chrome.stdio[4];
 // Chrome is never left running: not when verify is stopped (Ctrl-C, a tool's timeout) and not when it stalls
 // Chrome keeps writing its profile for a moment after the kill, so a plain delete fails with ENOTEMPTY and every run
 // would leave ~16 MB in the temp dir; wait for the exit, then delete with retries
@@ -82,15 +83,10 @@ const closeChrome = () => new Promise(res => {
 });
 process.on('exit', cleanup);
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { console.error(`verify: stopped (${sig})`); cleanup(); process.exit(130); });
-if (!port) { console.error('verify: Chrome did not start' + (headed ? ' (--headed needs a display; run it on the presenting machine)' : '')); cleanup(); process.exit(2); }
-const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page');
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise(r => ws.addEventListener('open', r, { once: true }));
-let seq = 0; const pend = {}; const errors = []; const notes = new Set();
+let seq = 0, session = null, gone = null; const pend = {}; const errors = []; const notes = new Set();
 // every request the built file makes besides itself: it must be one self-contained file
 const external = new Set(); let watch = false; const builtUrl = pathToFileURL(built).href;
-ws.addEventListener('message', e => {
-  const m = JSON.parse(e.data);
+const onMessage = m => {
   if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
   if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
   if (m.method === 'Network.requestWillBeSent' && watch) {
@@ -100,15 +96,37 @@ ws.addEventListener('message', e => {
   if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map(a => a.value ?? a.description).join(' '));
   // the engine's own advice (text too small, a travel that misses its end, a missing surface): listed at the end, not a failure
   if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'warning') { const t = m.params.args.map(a => a.value ?? a.description).join(' '); if (/^\[3deck\]/.test(t)) notes.add(t); }
+};
+let inbox = [];
+fromChrome.on('data', buf => {
+  let at = 0, z;
+  while ((z = buf.indexOf(0, at)) >= 0) { inbox.push(buf.subarray(at, z)); const t = Buffer.concat(inbox).toString('utf8'); inbox = []; at = z + 1; onMessage(JSON.parse(t)); }
+  if (at < buf.length) inbox.push(buf.subarray(at));
 });
+// Chrome gone (crashed, killed, out of memory): every waiting call fails at once, with the reason, instead of after CALL_MS
+const lost = why => { if (gone) return; gone = why; for (const k of Object.keys(pend)) { pend[k](null); delete pend[k]; } };
+fromChrome.on('close', () => lost('Chrome closed the DevTools connection (it crashed or was killed)'));
+chrome.on('exit', (code, sig) => lost(`Chrome exited (${sig || 'code ' + code})`));
 // a call Chrome never answers (a --headed run with no screen to draw on, a hung page) fails loudly instead of waiting forever
 const CALL_MS = 90000;
 const send = (method, params = {}) => new Promise((r, j) => {
   const i = ++seq;
   const t = setTimeout(() => { delete pend[i]; j(new Error(`Chrome did not answer ${method} in ${CALL_MS / 1000} s` + (headed ? '; --headed needs a display that is awake (run it on the presenting machine, not over ssh or in a sandbox)' : ''))); }, CALL_MS);
-  pend[i] = m => { clearTimeout(t); r(m); };
-  ws.send(JSON.stringify({ id: i, method, params }));
+  pend[i] = m => { clearTimeout(t); if (m) r(m); else j(new Error(gone)); };
+  if (gone) return pend[i](null);
+  toChrome.write(JSON.stringify({ id: i, method, params, ...(session && !method.startsWith('Target.') ? { sessionId: session } : {}) }) + '\0');
 });
+// the page Chrome opened, as a flat session: every later call goes to it
+{
+  let pg = null;
+  for (let k = 0; k < 100 && !pg && !gone; k++) {
+    const r = await Promise.race([send('Target.getTargets'), sleep(3000).then(() => null)]).catch(() => null);
+    pg = r?.result?.targetInfos?.find(t => t.type === 'page');
+    if (!pg) await sleep(100);
+  }
+  if (!pg) { console.error('verify: Chrome did not start' + (headed ? ' (--headed needs a display; run it on the presenting machine)' : '') + (gone ? ': ' + gone : '')); cleanup(); process.exit(2); }
+  session = (await send('Target.attachToTarget', { targetId: pg.targetId, flatten: true })).result.sessionId;
+}
 const js = async (expr) => {
   const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
   if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text);
@@ -144,7 +162,7 @@ const check = (name, ok, detail, ms) => {
 
 // ---------- visual checks: calm, clear, path ----------
 // All three look at the 3D picture only. Thresholds were calibrated on the demo decks; see references/qa.md.
-const ENGINE = 6;   // the stage.js hook level this verify.mjs needs (window.__3deck.v)
+const ENGINE = 7;   // the stage.js hook level this verify.mjs needs (window.__3deck.v)
 const T = {
   calmMs: 2400,        // calm: observation window (the first frame is dropped: scene easing may still be arriving)
   calmFrames: 7,       // calm: screenshots in the window
@@ -168,7 +186,15 @@ const T = {
   zfight: 0.0002,     // depth: a patch decided by depth rounding bigger than this share of the frame (about 180 px) fails
   carrierCover: 0.08,  // carrier: at most this share of the words' area may be hidden by something in front
   clearMax: 0.30,      // clear: share of the subject's rectangle covered by text
+  frameDetail: 10,     // frame: a cell holds scene when luminance varies by more than this across its 3x3 neighbourhood (0..255)
+  frameOff: 40,        // frame: ...or its colour is this far (RGB distance) from the frame's most common colour
+  framePiece: 0.003,   // frame: a connected patch smaller than this share of the frame is a speck (a star), not a thing
+  frameTall: 0.35,     // frame: the scene's things together span at least this share of the frame's height (demos: 49% and up)
+  dissolveMax: 0.6,    // comfort: at most this share of page turns may dissolve instead of flying, unless the scene says cuts: true
+  carrierFill: 0.3,    // carrier: the box round the words covers at least this share of their board or screen...
+  carrierSpan: 0.5,    // carrier: ...and reaches down at least this share of its height (else: a strip of words on a bare board)
   contrast: 3,         // contrast: the cover's and the end's words against the scene behind them (WCAG ratio, large text)
+  contrastBody: 4.5,   // contrast: a smaller line (under 29 px high: 24 px type) on the ground or in the sky (WCAG ratio, body text)
   flatAbs: 1.5,        // path: luminance std-dev under this is flat whatever the ends look like
   flatRel: 0.35,       // path: ...or a sample whose std-dev is under this fraction of the flatter end view's
   flatBand: 0.70,      // path: ...or >70% of cells within +-flatBandW of one value, and 25 points more than either end
@@ -211,10 +237,12 @@ const regionOf = (diff, w, h) => {
 };
 const zname = (meta, a) => a.kind === 'cover' ? 'cover' : `zone ${(meta.zones[a.zone] || {}).label || a.zone + 1}`;
 
-// calm: ambient motion is small. Two parts, measured together over 2.4 s with the idle drift off and api.motion.spin frozen:
+// calm: ambient motion is small. Two parts, measured together over 2.4 s with the idle drift off and api.motion.spin and along frozen:
 //  A  scene-graph audit: every visible object that moves by itself (not through api.motion or kit.walkPath) is named, with where it is
 //     on screen and how far it travels (stage.js __3deck.audit)
 //  B  pixels: 7 frames, 3D only, 160x90, 3x3 blur. Catches what is not a transform: shader motion (sliding water bands), lights that blink
+//  C  scene time 4 s and 9 s later: slow but wide shader motion. B and C sample one moment, so a zone fails on them only when a
+//     second look 1.7 s later fails too
 const grid3 = (a, w, h) => {
   const o = new Array(a.length);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, n = 0;
@@ -249,10 +277,9 @@ const pixelStats = (frames, w, h) => {
 async function calmCheck(meta, targets) {
   const t0 = Date.now(), W = 160, H = 90, bad = [], rows = [], seenObj = new Map();
   await js(HELP); await js('__v.hide(true); __3deck.freezeSpin && __3deck.freezeSpin(true)');
-  for (const k of targets) {
-    await js(`__3deck.seek(${k}, ${k}, 1); deck.go(${k}); __3deck.release(); __3deck.drift(false)`);
-    await sleep(1200);      // scene-side easing (lights, exposure) arrives
-    await js(`window.__v.aud = __3deck.audit(${T.calmMs}, 11); 0`);
+  // one look at the zone: B over 2.4 s of real time, then C over 9 s of scene time; returns what crossed a limit
+  const look = async (k, label, audit) => {
+    if (audit) await js(`window.__v.aud = __3deck.audit(${T.calmMs}, 11); 0`);
     const shots = [], t1 = Date.now();
     for (let f = 0; f < T.calmFrames; f++) {
       const due = t1 + f * T.calmMs / (T.calmFrames - 1);
@@ -260,27 +287,36 @@ async function calmCheck(meta, targets) {
       shots.push(await grab());
     }
     const frames = []; for (const g of shots) frames.push(lumOf(await js(`__v.grid(${JSON.stringify(g)}, ${W}, ${H})`)));
-    const aud = await js('window.__v.aud');
+    const aud = audit ? await js('window.__v.aud') : [];
     // C: scene time 4 s and 9 s later, without waiting: a large shader motion that is slow but wide shows up here
     const longF = [frames[frames.length - 1]];
     for (const sec of T.longSteps) { await js(`__3deck.advance(${sec})`); await sleep(220); longF.push(lumOf(await js(`__v.grid(${JSON.stringify(await grab())}, ${W}, ${H})`))); }
     const G3 = longF.map(f => grid3(f, W, H)), R3 = G3[0].map((_, i) => Math.max(...G3.map(g => g[i])) - Math.min(...G3.map(g => g[i])));
-    const longBlob = largest(R3.map(v => v > T.longLvl), W, H);
-    const label = zname(meta, meta.at[k]), st = pixelStats(frames.slice(1), W, H);
-    if (process.env.VERIFY_DEBUG) fs.writeFileSync(path.join(out, `calm-${k + 1}.json`), JSON.stringify({ frames, aud, longF }));
+    const longBlob = largest(R3.map(v => v > T.longLvl), W, H), st = pixelStats(frames.slice(1), W, H), msgs = [];
+    if (process.env.VERIFY_DEBUG) fs.writeFileSync(path.join(out, `calm-${k + 1}${audit ? '' : 'b'}.json`), JSON.stringify({ frames, aud, longF }));
+    if (longBlob > T.longMax) msgs.push(`${label} (slide ${k + 1}): the ${regionOf(R3.map(v => +(v > T.longLvl)), W, H)} keeps changing over ~${T.longSteps.reduce((a, b) => a + b, 0)} s of scene time (patch ${(longBlob * 100).toFixed(0)}% of the frame): a shader moves a large area too far; keep shader motion of large areas under about 0.5 units with periods over 8 s (pitfalls.md)`);
+    // B: pixels
+    const sh = st.share(T.rangeLvl), blob = st.blob(T.rangeLvl), fl = st.flickShare, reg = mask => regionOf(mask.map(v => +v), W, H);
+    if (blob > T.blobMax) msgs.push(`${label} (slide ${k + 1}): a ${(blob * 100).toFixed(0)}% patch of the picture, in the ${reg(st.R.map(v => v > T.rangeLvl))}, drifts by more than ${T.rangeLvl} levels in ${(T.calmMs / 1000).toFixed(1)} s with nothing in the scene graph moving it: shader motion (sliding water or cloud bands, a light that fades). Slow it so edges move under about 0.5 units and periods are over 8 s`);
+    if (fl > T.flickMax) msgs.push(`${label} (slide ${k + 1}): something blinks faster than once every 3 s, in the ${reg(st.flick)} (${(fl * 100).toFixed(1)}% of the frame): a light or glow flickers. Use api.motion.pulse with period >= 3 s and amp <= 0.15`);
+    return { aud, msgs, row: `long ${(longBlob * 100).toFixed(1)}%, range>${T.rangeLvl} ${(sh * 100).toFixed(1)}% (blob ${(blob * 100).toFixed(1)}%), flicker ${(fl * 100).toFixed(1)}%` };
+  };
+  for (const k of targets) {
+    await js(`__3deck.seek(${k}, ${k}, 1); deck.go(${k}); __3deck.release(); __3deck.drift(false)`);
+    await sleep(1200);      // scene-side easing (lights, exposure) arrives
+    const label = zname(meta, meta.at[k]), one = await look(k, label, true);
     // A: named movers
-    const movers = aud.filter(a => a.px > T.moverPx);
+    const movers = one.aud.filter(a => a.px > T.moverPx);
     for (const m of movers) {
       const key = m.id || (m.name + '|' + (m.at || []).join(',')); const prev = seenObj.get(key);
       if (!prev || prev.px < m.px) seenObj.set(key, { ...m, label, slide: k + 1 });
     }
-    if (longBlob > T.longMax) bad.push(`${label} (slide ${k + 1}): the ${regionOf(R3.map(v => +(v > T.longLvl)), W, H)} keeps changing over ~${T.longSteps.reduce((a, b) => a + b, 0)} s of scene time (patch ${(longBlob * 100).toFixed(0)}% of the frame): a shader moves a large area too far; keep shader motion of large areas under about 0.5 units with periods over 8 s (pitfalls.md)`);
-    // B: pixels
-    const sh = st.share(T.rangeLvl), blob = st.blob(T.rangeLvl), fl = st.flickShare;
-    rows.push(`${label}: long ${(longBlob * 100).toFixed(1)}%, ${movers.length} movers, range>${T.rangeLvl} ${(sh * 100).toFixed(1)}% (blob ${(blob * 100).toFixed(1)}%), flicker ${(fl * 100).toFixed(1)}%`);
-    const reg = mask => regionOf(mask.map(v => +v), W, H);
-    if (blob > T.blobMax) bad.push(`${label} (slide ${k + 1}): a ${(blob * 100).toFixed(0)}% patch of the picture, in the ${reg(st.R.map(v => v > T.rangeLvl))}, drifts by more than ${T.rangeLvl} levels in ${(T.calmMs / 1000).toFixed(1)} s with nothing in the scene graph moving it: shader motion (sliding water or cloud bands, a light that fades). Slow it so edges move under about 0.5 units and periods are over 8 s`);
-    if (fl > T.flickMax) bad.push(`${label} (slide ${k + 1}): something blinks faster than once every 3 s, in the ${reg(st.flick)} (${(fl * 100).toFixed(1)}% of the frame): a light or glow flickers. Use api.motion.pulse with period >= 3 s and amp <= 0.15`);
+    // B and C sample one moment of the motion. Slow, lawful motion (a pulse caught across its peak and its trough, near grass in
+    // the wind at its steepest, beads running down a line) can cross a limit in one window and not the next; a fast blink or a
+    // wide sliding shader crosses it in every window. A limit counts when a second look, 1.7 s later, crosses it too.
+    let row = `${label}: ${movers.length} movers, ${one.row}`, msgs = one.msgs;
+    if (msgs.length) { await sleep(1700); const two = await look(k, label, false); msgs = two.msgs; row += `; again: ${two.row}`; }
+    rows.push(row); bad.push(...msgs);
   }
   const FIX = { sway: 'it swings back and forth by hand: use api.motion.sway(obj, { axis, amp, speed }) (amp <= 0.03 rad)', bob: 'it bobs up and down by hand: use api.motion.bob(obj, { amp })',
     turn: 'it turns by hand: for a continuous turn use api.motion.spin(obj, { axis, speed }) (speed <= 1.2 rad/s), for a swing back and forth api.motion.sway(obj, { axis, amp, speed }) (amp <= 0.03 rad)',
@@ -292,7 +328,7 @@ async function calmCheck(meta, targets) {
   }
   if (process.env.VERIFY_DEBUG) console.log('  calm rows:', rows.join(' | '));
   await js('__3deck.drift(true); __v.hide(false); __3deck.freezeSpin && __3deck.freezeSpin(false)');
-  check('calm', !bad.length, bad.length ? bad.join(' | ') : `drift off, spin frozen, 7 frames over ${T.calmMs / 1000} s + scene-graph audit: ${rows.join('; ')}`, Date.now() - t0);
+  check('calm', !bad.length, bad.length ? bad.join(' | ') : `drift off, spin and along frozen, 7 frames over ${T.calmMs / 1000} s + scene-graph audit: ${rows.join('; ')}`, Date.now() - t0);
 }
 const regionOf2 = (cx, cy) => REG[Math.min(2, Math.max(0, Math.floor(cy * 3)))][Math.min(2, Math.max(0, Math.floor(cx * 3)))];
 
@@ -305,8 +341,10 @@ async function contrastCheck(meta) {
   const full = (meta.at || []).map((a, k) => [a, k]).filter(([a]) => a.kind === 'cover' || a.kind === 'end').map(([, k]) => k);
   // and the own title (h1/h2 straight under the slide, not on a carrier) of every other page: it stands on the scene too
   const titled = (await js(`deck.slides.map((sl, k) => sl.querySelector(':scope > h1, :scope > h2') ? k : -1).filter(k => k >= 0)`)).filter(k => !full.includes(k));
-  const ks = full.concat(titled).sort((a, b) => a - b);
-  if (!ks.length) return check('contrast', 'skip', 'no cover, end or bare title', Date.now() - t0);
+  // and words printed on the ground or written in the sky: no board behind them either
+  const bare = await js(`deck.slides.map((sl, k) => sl.querySelector('.d3-skin-floor, .d3-skin-sky') ? k : -1).filter(k => k >= 0)`);
+  const ks = [...new Set(full.concat(titled, bare))].sort((a, b) => a - b);
+  if (!ks.length) return check('contrast', 'skip', 'no cover, end, bare title or words on the ground or sky', Date.now() - t0);
   await js(HELP);
   for (const k of ks) {
     await js(`__3deck.seek(${k}, ${k}, 1); deck.go(${k}); (() => { const sl = deck.slides[${k}]; while (sl._s < sl._max) deck.next(); })()`);
@@ -317,16 +355,18 @@ async function contrastCheck(meta) {
     const lines = await js(`(() => {
       const sl = deck.slides[${k}], out = [], r = document.createRange();
       const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-      const tw = document.createTreeWalker(${full.includes(k) ? 'sl' : "sl.querySelector(':scope > h1, :scope > h2')"}, NodeFilter.SHOW_TEXT);
-      for (let n; (n = tw.nextNode());) {
+      const roots = [], own = ${full.includes(k) ? 'sl' : "sl.querySelector(':scope > h1, :scope > h2')"};
+      if (own) roots.push([own, '[data-3deck], .foot, .glass, .card, [data-on], [data-at]']);
+      sl.querySelectorAll('.d3-skin-floor, .d3-skin-sky').forEach(e => roots.push([e, '[data-3deck]']));
+      for (const [root, skipSel] of roots) for (let tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n; (n = tw.nextNode());) {
         const e = n.parentElement;
-        if (!n.nodeValue.trim() || e.closest('[data-3deck], .foot, .glass, .card, [data-on], [data-at]')) continue;
+        if (!n.nodeValue.trim() || e.closest(skipSel)) continue;
         const cs = getComputedStyle(e), m = cs.color.match(/[\\d.]+/g).map(Number);
         if (m.length > 3 && m[3] < 0.05) continue;
         r.selectNodeContents(n);
         for (const q of r.getClientRects()) if (q.width > 4 && q.height > 4)
           out.push({ x0: q.left / innerWidth, y0: q.top / innerHeight, x1: q.right / innerWidth, y1: q.bottom / innerHeight,
-            L: 0.2126 * lin(m[0]) + 0.7152 * lin(m[1]) + 0.0722 * lin(m[2]), t: n.nodeValue.trim().slice(0, 14) });
+            L: 0.2126 * lin(m[0]) + 0.7152 * lin(m[1]) + 0.0722 * lin(m[2]), t: n.nodeValue.trim().slice(0, 14), bare: !!e.closest('.d3-skin-floor, .d3-skin-sky'), big: q.height >= 29 });
       }
       return out;
     })()`);
@@ -343,15 +383,16 @@ async function contrastCheck(meta) {
           const j = 3 * (y * W + x); s += 0.2126 * lin(rgb[j]) + 0.7152 * lin(rgb[j + 1]) + 0.0722 * lin(rgb[j + 2]); n++;
         }
       if (!n) continue;
-      const B = s / n, ratio = (Math.max(B, l.L) + 0.05) / (Math.min(B, l.L) + 0.05);
-      if (!worst || ratio < worst.ratio) worst = { ratio, t: l.t };
+      // words on the ground or in the sky are body text as often as titles: a line under T.bigLine px high needs the body ratio
+      const B = s / n, ratio = (Math.max(B, l.L) + 0.05) / (Math.min(B, l.L) + 0.05), want = l.bare && !l.big ? T.contrastBody : T.contrast;
+      if (!worst || ratio / want < worst.ratio / worst.want) worst = { ratio, want, t: l.t, bare: l.bare };
     }
     if (!worst) continue;
     rows.push(`${k + 1}:${worst.ratio.toFixed(1)}`);
-    if (worst.ratio < T.contrast) bad.push(`slide ${k + 1}: "${worst.t}" stands at ${worst.ratio.toFixed(1)}:1 against the scene behind it (want ${T.contrast}:1). ${full.includes(k) ? 'Turn the camera of the cover or end to a darker part of the scene' : 'Put the title on a carrier, or turn the view to a darker part of the scene'}, or give that line a lighter colour`);
+    if (worst.ratio < worst.want) bad.push(`slide ${k + 1}: "${worst.t}" stands at ${worst.ratio.toFixed(1)}:1 against the scene behind it (want ${worst.want}:1). ${worst.bare ? 'Words on the ground or in the sky: set them on paving or a floor inlay (in a space, a floor on the path instead of the lawn), or put the page on a board' : full.includes(k) ? 'Turn the camera of the cover or end to a darker part of the scene' : 'Put the title on a carrier, or turn the view to a darker part of the scene'}, or give that line a lighter colour`);
   }
   await js('__3deck.release()');
-  check('contrast', !bad.length, bad.length ? bad.join(' | ') : `words standing on the scene (cover, end, bare titles) stand clear of it (worst line per slide: ${rows.join(' ')})`, Date.now() - t0);
+  check('contrast', !bad.length, bad.length ? bad.join(' | ') : `words standing on the scene (cover, end, bare titles, words on the ground or sky) stand clear of it (worst line per slide: ${rows.join(' ')})`, Date.now() - t0);
 }
 
 async function clearCheck(meta) {
@@ -390,6 +431,44 @@ async function clearCheck(meta) {
   const ms = Date.now() - t0;
   if (!have) check('clear', 'skip', 'this scene gives no subject (view(at).subject = {x,y,z,r}); see references/scene-contract.md', ms);
   else check('clear', !bad.length, bad.length ? bad.join(' | ') : `${have}/${meta.n} slides have a subject, none under text: ${rows.join(' ')}`, ms);
+}
+
+// frame: every slide shows a world, not a dark or bare screen with a thin strip of scene across it. With every build step revealed,
+// the 3D picture alone is reduced to a W x H grid. A cell holds scene when the picture has detail there (luminance varies across its
+// 3x3 neighbourhood) or its colour stands off the frame's most common colour (the background, the sky, a bare floor). Connected
+// patches of such cells that are big enough to be a thing (not a star or a speck) are kept, and the height they span together is
+// how tall the scene stands in the frame. A line of small objects far off, or a horizon with nothing near, stays a thin strip.
+async function frameCheck(meta) {
+  const t0 = Date.now(), W = 160, H = 90, n = W * H, bad = [], rows = [];
+  await js(HELP); await js('__v.noAnim(true)');
+  for (let k = 0; k < meta.n; k++) {
+    await js(`(async () => { __3deck.seek(${k}, ${k}, 1); deck.go(${k}); const sl = deck.slides[${k}]; while (sl._s < sl._max) deck.next();
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 250)))); })()`);
+    await js('__v.hide(true)'); await sleep(60);
+    const rgb = await gridOf(W, H);
+    await js('__v.hide(false)');
+    const lum = lumOf(rgb);
+    // the most common colour: 8 levels a channel, the fullest bin's mean
+    const bins = new Map(); for (let i = 0; i < n; i++) { const key = (rgb[3 * i] >> 5) * 64 + (rgb[3 * i + 1] >> 5) * 8 + (rgb[3 * i + 2] >> 5); const b = bins.get(key) || [0, 0, 0, 0]; b[0]++; b[1] += rgb[3 * i]; b[2] += rgb[3 * i + 1]; b[3] += rgb[3 * i + 2]; bins.set(key, b); }
+    let top = [0]; for (const b of bins.values()) if (b[0] > top[0]) top = b;
+    const mode = [top[1] / top[0], top[2] / top[0], top[3] / top[0]], filled = new Array(n).fill(false);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; let lo = 1e9, hi = -1e9;
+      for (let j = -1; j <= 1; j++) for (let ii = -1; ii <= 1; ii++) { const xx = x + ii, yy = y + j; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const v = lum[yy * W + xx]; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      filled[i] = hi - lo > T.frameDetail || Math.hypot(rgb[3 * i] - mode[0], rgb[3 * i + 1] - mode[1], rgb[3 * i + 2] - mode[2]) > T.frameOff;
+    }
+    let y0 = H, y1 = -1; const seen = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { if (!filled[i] || seen[i]) continue; const st = [i], got = []; seen[i] = 1;
+      while (st.length) { const j = st.pop(); got.push(j); const x = j % W, y = (j / W) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const q = yy * W + xx; if (filled[q] && !seen[q]) { seen[q] = 1; st.push(q); } } }
+      if (got.length < n * T.framePiece) continue;
+      for (const j of got) { const y = (j / W) | 0; y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+    const tall = y1 >= y0 ? (y1 - y0 + 1) / H : 0;
+    rows.push(`${k + 1}:${Math.round(tall * 100)}%`);
+    if (tall < T.frameTall) bad.push(`slide ${k + 1}: the scene stands only ${Math.round(tall * 100)}% of the frame's height`);
+  }
+  await js('__v.noAnim(false); __3deck.release()');
+  check('frame', !bad.length, bad.length ? bad.join(' | ') + ` (limit ${Math.round(T.frameTall * 100)}%): a thin strip of small things across an empty frame. Bring the view closer, so the page's subject fills a good part of the frame, make the objects bigger, or give the place more around them (a floor, walls, a skyline)` : `every slide shows the scene standing at least ${Math.round(T.frameTall * 100)}% of the frame's height (${rows.join(' ')})`, Date.now() - t0);
 }
 
 // path: camera moves must not pass through a wall or jump. Every frame is judged against the move's own two end
@@ -436,6 +515,7 @@ async function visual(meta, film) {
   if (!skipped('calm')) await calmCheck(meta, [0, ...zoneFirst]);
   if (!skipped('depth')) await depthCheck(meta);
   if (!skipped('clear')) await clearCheck(meta);
+  if (!skipped('frame')) await frameCheck(meta);
   if (!skipped('contrast')) await contrastCheck(meta);
   if (!skipped('path')) {
     const seq = [0, ...zoneFirst, meta.n - 1].filter((k, i, a) => a.indexOf(k) === i);
@@ -572,7 +652,11 @@ async function comfortCheck(meta) {
     if (c.dur > 2500) slow.push(`${pair} ${(c.dur / 1000).toFixed(1)} s`);
   }
   const dd = [...new Set(dis.map(p => p.split('->').map(Number).sort((x, y) => x - y).join('-')))];
-  check('comfort', !bad.length, bad.length ? bad.join(' | ') : `${moves} moves (both directions); ${dis.length} dissolve${dd.length ? ' (' + dd.join(', ') + ')' : ''}, the rest fly; peaks ${worstAng} deg/s, ${worstTr} target-distances/s, longest ${(longest[0] / 1000).toFixed(1)} s (${longest[1]})`, Date.now() - t0);
+  // the camera flying between the pages is the point of the deck; a scene whose places lie so far apart that most turns fade
+  // out and in has lost it
+  const share = n > 1 ? dd.length / (n - 1) : 0, cuts = await js('!!(window.__3deck && __3deck.cuts)');
+  if (share > T.dissolveMax && !cuts) bad.push(`${dd.length} of ${n - 1} page turns dissolve instead of flying (${dd.join(', ')}; limit ${Math.round(T.dissolveMax * 100)}%): the places are too far apart or face too far round. Bring the stations closer, or put a chapter's pages on one object or side by side, so most turns are a short move (references/scene-contract.md, Travel limits). A scene that hops between separate places on purpose (a map and its levels) says so with cuts: true`);
+  check('comfort', !bad.length, bad.length ? bad.join(' | ') : `${moves} moves (both directions); ${dd.length} of ${n - 1} page turns dissolve${dd.length ? ' (' + dd.join(', ') + ')' : ''}${cuts && share > T.dissolveMax ? ' (the scene cuts between places on purpose: cuts: true)' : ''}, the rest fly; peaks ${worstAng} deg/s, ${worstTr} target-distances/s, longest ${(longest[0] / 1000).toFixed(1)} s (${longest[1]})`, Date.now() - t0);
 }
 
 // place: with "text": "world" in 3deck.json, every content page puts its words on an object (data-on / data-at) or says data-float
@@ -606,7 +690,7 @@ async function readCheck(meta, skipped) {
   const t0 = Date.now(), bad = [], cbad = [], cinfo = [];
   const doRead = !skip.has('read'), doCar = !skip.has('carrier');
   // surfaces (items) and callouts (calls) alike; callouts hide while their pins are small, so read them once settled
-  const ALL = `[...__3deckAnchor.items().map(i => ({ k: i.k, name: i.name, eff: i.eff, kind: 'surface', area: i.area, cover: i.cover, alpha: i.info ? i.info.alpha : 0 })), ...(__3deckAnchor.calls ? __3deckAnchor.calls().map(c => ({ k: c.k, name: c.name, eff: c.minPx, kind: 'callout' })) : [])]`;
+  const ALL = `[...__3deckAnchor.items().map(i => ({ k: i.k, name: i.name, eff: i.eff, kind: 'surface', area: i.area, cover: i.cover, alpha: i.info ? i.info.alpha : 0, loose: i.loose })), ...(__3deckAnchor.calls ? __3deckAnchor.calls().map(c => ({ k: c.k, name: c.name, eff: c.minPx, kind: 'callout' })) : [])]`;
   // words that lean back (data-lean): runtime.js eases the tilt until every line reads; a block it could not save is too long
   const leans = doRead ? await js(`deck.slides.map((s, k) => s._lean ? { k, deg: s._lean.deg, px: s._lean.minPx, ok: s._lean.ok } : null).filter(Boolean)`) : [];
   for (const l of leans) if (!l.ok) bad.push(`slide ${l.k + 1}: the leaning words (data-lean) get as small as ${l.px} px even at ${l.deg} degrees (limit ${T.readPx}); shorten the block, or drop data-lean on that slide`);
@@ -630,10 +714,23 @@ async function readCheck(meta, skipped) {
       const pins = (__3deckAnchor.calls ? __3deckAnchor.calls() : []).filter(c => c.k === ${k} && c.info && c.info.alpha > 0.5 && c.info.R != null)
         .map(c => { const h = Math.max(14, 0.8 * c.info.R) - 4; return { n: c.name, r: { l: c.info.X - h, r: c.info.X + h, t: c.info.Y - h, b: c.info.Y + h } }; });
       cs.forEach(c => pins.forEach(p => { if (ov(c.r, p.r)) clash.push('"' + c.n + '" covers ' + (p.n === c.n ? 'its own pinned thing' : 'the thing pinned by "' + p.n + '"')); }));
-      return { items: ${ALL}.filter(i => i.k === ${k}), clash };
-    })()`).then(r => { for (const c of r.clash) bad.push(`slide ${k + 1}: callout ${c}; shorten the labels, give one a data-side, or let the view stand back so the pins spread out`); return r.items; });
+      // how much of its board or screen the words span: the box round every line of text and every chart, against the whole face on
+      // screen. Words on the ground or in the sky have no face around them and are left out
+      const fills = {};
+      __3deckAnchor.items().filter(i => i.k === ${k} && i.info && i.info.alpha > 0.5 && i.info.face && !/d3-skin-(floor|sky)/.test(i.el.className)).forEach(i => {
+        const q = i.info.face; let a = 0; for (let m = 0; m < 4; m++) { const j = (m + 1) % 4; a += q[2 * m] * q[2 * j + 1] - q[2 * j] * q[2 * m + 1]; } a = Math.abs(a) / 2;
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const grow = r => { if (r.width > 1 && r.height > 1) { x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); } };
+        const tw = document.createTreeWalker(i.el, NodeFilter.SHOW_TEXT), rg = document.createRange();
+        for (let n; (n = tw.nextNode());) { if (!n.nodeValue.trim()) continue; rg.selectNodeContents(n); for (const r of rg.getClientRects()) grow(r); }
+        i.el.querySelectorAll('svg, img, canvas').forEach(e => grow(e.getBoundingClientRect()));
+        const fx = [q[0], q[2], q[4], q[6]], fy = [q[1], q[3], q[5], q[7]], fw = Math.max(...fx) - Math.min(...fx), fh = Math.max(...fy) - Math.min(...fy);
+        if (a > 0 && x1 > x0) fills[i.name] = { a: Math.round((x1 - x0) * (y1 - y0) / a * 100) / 100, w: Math.round((x1 - x0) / fw * 100) / 100, h: Math.round((y1 - y0) / fh * 100) / 100 };
+      });
+      return { items: ${ALL}.filter(i => i.k === ${k}), clash, fills };
+    })()`).then(r => { for (const c of r.clash) bad.push(`slide ${k + 1}: callout ${c}; shorten the labels, give one a data-side, or let the view stand back so the pins spread out`); r.items.forEach(i => { if (r.fills[i.name] != null) i.wf = r.fills[i.name]; }); return r.items; });
     for (const it of items.filter(i => i.kind === 'surface' && i.alpha > 0.5)) {
-      cinfo.push(`${k + 1} ${Math.round(it.area * 100)}%`);
+      cinfo.push(`${k + 1} ${Math.round(it.area * 100)}%${it.wf != null ? ` on ${Math.round(it.wf.w * 100)}x${Math.round(it.wf.h * 100)}% of its face` : ''}`);
+      if (it.wf != null && (it.wf.a < T.carrierFill || it.wf.h < T.carrierSpan)) cbad.push(`slide ${k + 1}: the words on "${it.name}" take ${Math.round(it.wf.w * 100)}% of its width and ${Math.round(it.wf.h * 100)}% of its height (want at least ${Math.round(T.carrierSpan * 100)}% of the height and ${Math.round(T.carrierFill * 100)}% of the face): a big board with a strip of words reads as unfinished. Use a smaller carrier for a short page (a sign, a poster, a plaque), or put more of the page on it; a fixed layout (data-fit="box") keeps its box, so drop it`);
       if (it.area > T.carrierArea) cbad.push(`slide ${k + 1}: the words on "${it.name}" cover ${Math.round(it.area * 100)}% of the frame (limit ${Math.round(T.carrierArea * 100)}%): it reads as a flat slide in a frame, not as a thing in the scene. Let the engine frame the carrier (drop the scene's own view for it), or give it a bigger carrier`);
       // something passing (a walker, a bird) may be in front at this instant; only what stays in front counts:
       // move scene time on twice by 2 s and keep the smallest share hidden
@@ -805,6 +902,6 @@ try {
 } finally {
   if (notes.size) { console.log('\nengine notes (not failures; worth fixing):'); for (const n of notes) console.log('  ' + n); }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ built, source, results, notes: [...notes] }, null, 2));
-  ws.close(); await closeChrome();
+  try { toChrome.end(); } catch {} await closeChrome();
 }
 process.exit(results.some(r => !r.ok) ? 1 : 0);

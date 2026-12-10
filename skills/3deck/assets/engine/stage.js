@@ -1,7 +1,7 @@
 /* 3deck stage: one three.js world behind the slides and one camera that travels between slide views.
  *
  * A scene file registers itself before this file runs:
- *   window.D3SCENE = function (THREE, api) { ...build into api.scene...; return { view, travel?, tick? } }
+ *   window.D3SCENE = function (THREE, api) { ...build into api.scene...; return { view, travel?, tick?, cuts? } }
  * See references/scene-contract.md for the full contract.
  *
  * Camera state: {x, y, z, d, yaw, pitch, fx}
@@ -290,7 +290,7 @@
       return Math.max(v.x, v.y, v.z) || 1;
     };
     return {
-      holdSpin: false,   // verify.mjs: freeze api.motion.spin while it measures ambient motion (purposeful rotation is not shaking)
+      holdSpin: false,   // verify.mjs: freeze api.motion.spin and along while it measures ambient motion (purposeful turning and travel are not shaking)
       api: {
         sway: function (obj, o) {
           o = o || {}; tag(obj, 'sway'); var ax = axes(o.axis), amp = cap(num(o.amp, 0.02), 0.03, 'sway amp (rad)'), sp = cap(num(o.speed, 0.35), 0.6, 'sway speed (rad/s)');
@@ -332,6 +332,7 @@
           if (!(len > 0)) return add(function () {});
           var sp = cap(num(speed, len / 8), len / 6, 'along speed (units/s)'), loop = o.loop === 'loop', d = num(o.phase, 0) * len, dir = 1;
           return add(function (dt) {
+            if (mot.holdSpin) return;
             d += dir * sp * dt;
             if (loop) d = ((d % len) + len) % len;
             else if (d > len) { d = 2 * len - d; dir = -1; } else if (d < 0) { d = -d; dir = 1; }
@@ -796,9 +797,10 @@
   // --- hooks for verify.mjs and for screenshots ---
   window.__3deck = {
     ok: true,
-    v: 6,   // engine hook level; verify.mjs refuses a build whose engine is older than it expects (bump with every new hook it uses)
+    v: 7,   // engine hook level; verify.mjs refuses a build whose engine is older than it expects (bump with every new hook it uses)
     at: at,
     zones: api.zones,
+    cuts: !!S.cuts,   // the scene hops between separate places on purpose (verify.mjs comfort does not count its dissolves against it)
     // verify.mjs cue: the names a scene registered, the points it pinned, and every cue's level now
     cues: function () { var lv = {}, tg = {}; Object.keys(cues).forEach(function (n) { lv[n] = cues[n].level; tg[n] = cues[n].target; }); Object.keys(beacons).forEach(function (n) { lv[n] = beacons[n].level; tg[n] = beacons[n].target; }); return { cues: Object.keys(cues), points: Object.keys(api.points || {}), level: lv, target: tg }; },
     // verify.mjs focus: the active slide's linked elements (shown ones), where each is picked in the scene, and the focused one
@@ -963,7 +965,7 @@
       dirty = true;
       return clock;
     },
-    // freeze (true) or release (false) every api.motion.spin; sway, bob, pulse, shader motion keep running
+    // freeze (true) or release (false) every api.motion.spin and along; sway, bob, pulse, shader motion keep running
     freezeSpin: function (on) { mot.holdSpin = !!on; dirty = true; return mot.holdSpin; },
     drift: function (on) { driftOn = !!on; dirty = true; return driftOn; },
     // the active view's subject as a screen rect in CSS px {x,y,w,h}, or null (no subject, or behind the camera)

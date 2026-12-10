@@ -159,7 +159,7 @@ With `"text": "world"`, also show a placement table: one row per content page, w
 | 11 End | nothing in particular | the closing words lean back over the street (`data-lean`) |
 
 - The carrier must make sense in the world. A menu board shows a menu, not drainage advice; if nothing would really show the words, use callouts on the objects they describe.
-- A page of words needs a carrier that is big in the world: a billboard, a screen on a facade, a station display, a large notice board, an exhibition panel, a whiteboard, a book spread. The engine shoots a carrier in its surroundings (about half the frame, the scene around it), so a small carrier (a phone, a nameplate) only holds a few words. Put a scene's best carriers on its pages of words, and say so in the table.
+- A page of words needs a carrier that is big in the world: a billboard, a screen on a facade, a station display, a large notice board, an exhibition panel, a whiteboard, a book spread. The engine shoots a carrier in its surroundings (about half the frame, the scene around it), so a small carrier (a phone, a nameplate) only holds a few words. The other way round, a short page (a title and two lines) on a big whiteboard leaves the board bare: match the carrier to the page. Put a scene's best carriers on its pages of words, and say so in the table.
 - Not every page belongs on an upright board. Words can also:
   - lie on the floor or the ground (a space's `floor`): the way to go, the steps to follow in this spot, "you are here", a short rule for the place. It is read standing at its foot, at an angle, like a floor marking, so keep it to a title and a few short lines;
   - be written across the sky, outdoors (a space's `sky`): a vision, a promise, one big statement;
@@ -258,9 +258,10 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
    - `text`, `walk`, `settle`, `rapid`, `fallback`, `single`: the deck plays correctly
    - `calm`: ambient motion small
    - `clear`: the subject stays clear of the text
-   - `contrast`: words with no card (cover, end, a callout page's title) stand clear of the scene behind them
-   - `place`, `read`, `carrier`: words in the world sit on registered things, readable, with nothing in front
-   - `path`: transitions stay continuous
+   - `frame`: every slide shows a world, not a thin strip of small things across an empty frame
+   - `contrast`: words with no card (cover, end, a callout page's title, words on the ground or in the sky) stand clear of the scene behind them
+   - `place`, `read`, `carrier`: words in the world sit on registered things, readable, filling their board, with nothing in front
+   - `path`, `comfort`: transitions stay continuous and gentle, and most page turns fly rather than fade
    - `fps`
 
    A failure message says where to look. Fix the cause the way `references/pitfalls.md` describes, usually through the engine (`api.motion`, `subject`, `travel`, kit elements) rather than by tuning numbers until the check goes quiet. Never deliver with a failing check.
