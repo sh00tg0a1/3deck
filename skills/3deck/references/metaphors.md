@@ -10,7 +10,7 @@ A tower goes bottom-up, and higher is further, so the top naturally holds "the g
 
 ## Ready-made scenes (`assets/scenes/`) and the space
 
-When the talk happens in one place, indoors (a meeting room, a studio, an office) or outdoors (a garden, a park, a street front), the space (`"scene": "space"`) builds that place from a description; see `space.md`. The others are fixed worlds you configure.
+When the talk happens in one place, indoors (a meeting room, a studio, an office, a factory hall) or outdoors (a garden, a park, a street front), the space (`"scene": "space"`) builds that place from a description; see `space.md`. The others are fixed worlds you configure.
 
 | Scene | Mood | Where chapters go | What the direction means | Suits | Less suited to |
 | --- | --- | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ When the talk happens in one place, indoors (a meeting room, a studio, an office
 | `deepspace` | vast, cool, exploratory | bodies and stations along a space route | near to far: now → future | roadmaps, strategy, exploratory research, launches | step-by-step instructions |
 | `meadow` | open, warm, natural | waypoints on a meadow path: a standing stone, an old tree, a gate, a windmill | along the path: setting out → arriving | brand stories, sustainability, team culture, light talks | formal technical reviews |
 | `rain` | quiet, moody, cinematic | lit places on a rainy street: a window, a bus shelter, a crossing, a café | down the street: trouble → somewhere lit | retrospectives, risks and responses, problem-to-turnaround stories | celebrations |
-| `space` (a place from a description, `space.md`) | close, focused, hands-on | stations along a room (a screen, boards, a table, sticky notes) or a site (notice boards, beds, a shed, a bench) | walking the place: one topic per station | retrospectives, planning, ways of working, teaching, community projects, gardening, local campaigns: anything that happens in one place | grand narratives, journeys between places |
+| `space` (a place from a description, `space.md`) | close, focused, hands-on | stations along a room (a screen, boards, a table, sticky notes; in a factory a production line, machines, racking, a loading dock) or a site (notice boards, beds, a shed, a bench) | walking the place: one topic per station | retrospectives, planning, ways of working, teaching, manufacturing, logistics, community projects, gardening, local campaigns: anything that happens in one place | grand narratives, journeys between places |
 | `toon` | light, friendly, picture-book | landmarks on a small island: lighthouse, windmill, harbour, hilltop tree | around the island | general audiences, education, families, light introductions | formal business settings |
 
 Ready-made scenes take their key colours from `look` (`accent`, `accent2`, `bg`), so brand colours need no code. Several accept a `mark` per zone to choose the landmark; see the top of each scene file.

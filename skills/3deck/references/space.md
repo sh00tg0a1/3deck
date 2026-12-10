@@ -8,7 +8,7 @@ When the talk happens in one place, indoors or outdoors, describe the place in `
 
 `build.mjs` checks the description against the catalog (`assets/engine/space.json`) and stops when the deck names something the room does not have.
 
-Use it for meeting rooms, studios, offices, classrooms and labs, and outdoors for garden plots, parks and street fronts: any talk whose things stand along a wall, a fence or a row of shops. For journeys, weather and other worlds (a flooded street in the rain, a route through space), use a ready-made scene (`references/metaphors.md`).
+Use it for meeting rooms, studios, offices, classrooms and labs, factory halls, and outdoors for garden plots, parks and street fronts: any talk whose things stand along a wall, a fence or a row of shops. For journeys, weather and other worlds (a flooded street in the rain, a route through space), use a ready-made scene (`references/metaphors.md`).
 
 ## Example
 
@@ -42,7 +42,7 @@ This is the whole scene of the retrospective demo (`demo/interior`): a night-tim
 
 | Field | Values |
 | --- | --- |
-| `room` | Indoors: `meeting` (charcoal walls, walnut slats, dark floor, linear pendants, a thin LED line), `studio` (plaster, oak floor, warm lamps), `office` (pale walls, light oak). Outdoors: `garden` (lawn, gravel path, timber fence, hedge and trees behind), `park` (lawn, paved path, clipped hedge, a row of trees), `street` (paving, shop fronts and facades, the kerb and the road). Default `meeting` |
+| `room` | Indoors: `meeting` (charcoal walls, walnut slats, dark floor, linear pendants, a thin LED line), `studio` (plaster, oak floor, warm lamps), `office` (pale walls, light oak), `factory` (a hall 5 m high: block walls, a concrete floor with yellow walkway lines, steel roof trusses, high-bay lamps, steel columns between the stations, a roller door at the near end). Outdoors: `garden` (lawn, gravel path, timber fence, hedge and trees behind), `park` (lawn, paved path, clipped hedge, a row of trees), `street` (paving, shop fronts and facades, the kerb and the road). Default `meeting` |
 | `light` | `night`, `dusk`, `day`. Indoors: what the windows show, the room lit by its lamps. Outdoors: the sky and the sun; at night the moon, lit windows and warm lamps near the stations. Default `night` |
 | `stations` | Exactly one per zone, in zone order: station 0 is zone 0. Each is `{ "items": [ ... ] }` |
 | item `type` | One of the items below |
@@ -93,6 +93,19 @@ Those are indoor items, except `poster`, `plant`, `person` and `floor`, which go
 | `flowers` | front | no | `name` | a flower border |
 | `sky` | sky | yes (words in the sky) | `name` | `w` (default 10). Written large across the sky above the station, behind the edge, read from the path looking up; soft light at night and dusk, deep blue ink by day. Takes no room on the ground; tall trees in front of it are left out. `garden` and `park` only |
 
+In a `factory` the indoor items above fit too (a `display` hangs on a steel panel there), and these stand only in a `factory`:
+
+| Item | Slot | Carries a page (`data-on`) | Points (`data-at`) | Options |
+| --- | --- | --- | --- | --- |
+| `line` | front | no | `name`, `name.<step>` for each step | `steps`: 1–4 names you choose, one work cell each along a conveyor; `by`: who works each step, in order, from `robot` (an arm), `person` (a worker), `machine` (a hood over the belt); default robot, person, machine in turn |
+| `machine` | side | no | `name`, `.panel`, `.light` | `status`: `run` (green, the default), `wait` (amber), `stop` (red): the stack light on top |
+| `rack` | side | no | `name`, `.cart` (with `cart`) | `bays` 1–3 (2), `levels` 2–3 (3); `cart`: a picking trolley of bins in front |
+| `pallets` | front | no | `name`, `.forklift` (unless `forklift: false`) | `count` 1–4 (3) wrapped pallets in a taped lane; `forklift` (true) |
+| `dock` | wall | no | `name`, `.truck`, `.door` | a loading door with a truck backed up to it, its doors open and cartons inside |
+| `inspect` | front | no | `name`, `.piece`, `.ok`, `.ng`, `.person` (unless `person: false`) | an inspection bench: the part being checked (`.piece`), a green bin for good parts (`.ok`), a red one for rejects (`.ng`), an inspector at its end |
+
+A factory deck carries the factory parts (about 37 KB); a deck in any other room carries none of them.
+
 `node scripts/build.mjs 3deck.json --names` lists every name the room offers, station by station.
 
 ## From the content to the place
@@ -106,6 +119,7 @@ Do this in wizard step 2 when the user names no scene. Use the user's language f
    - a community garden, allotments, school gardening: a garden
    - a walk, a neighbourhood plan, outdoor events: a park
    - a shop, a local campaign, a market: a street
+   - a production line, a plant tour, manufacturing, warehousing, shipping: a factory
    
    Pick `room` and `light` from that: `night` for a calm, focused mood, `day` for an open, bright one.
 2. **For each zone, what do its pages talk about?** For every page, write down the one thing it is about.
@@ -124,6 +138,8 @@ Do this in wizard step 2 when the user names no scene. Use the user's language f
      - a routine or a deadline: a `clock`
      - outdoors, things to plant or plots to share: `beds`, with a bed per point and a crop that matches it
      - outdoors, a meeting or a plan made together: a `picnic` table with `papers`
+     - in a factory, the steps of a process: a `line`, with a step per point and who works it (`by`)
+     - in a factory, a machine and its state: a `machine`; stock and picking: a `rack` (`cart` for the trolley); goods ready to go: `pallets` (`.forklift`); loading and shipping: a `dock` (`.truck`); checking and rejects: an `inspect` bench (`.piece`, `.ok`, `.ng`)
    - A thing that is in the room but not on a page (a shelf, a plant) is scenery. At most one per station.
 4. **Keep each station small:** one main item, and one or two beside it. A station with five items is too wide for the camera to show well. Two pages of words in one zone means two carriers at that station, and at most one more thing beside them.
 5. **Vary the carriers.** Pages that all sit on the same kind of carrier look like one slide repeated, however good each is. Mix kinds across the talk: indoors a whiteboard, a display, a mobile board (`"stand": true`), a glass board, a poster, words on the floor; outdoors a notice board, an A-frame (`"style": "aframe"`), a post sign, words on the ground, words in the sky. The cover, the end and a page with nothing to sit on can lean back (`data-lean`, `references/deck-format.md`). A page about things you can see (a plot, a tap, a bed of herbs) is better as callouts on those things than as a list on a board. `build.mjs` notes three in a row of the same kind.
@@ -154,7 +170,7 @@ Show the user the result as a table (station, items, what each page sits on) bef
 ## Limits
 
 - One place, one back wall or edge. A talk that moves between places (outside to inside, street to office) needs a ready-made scene or a new one.
-- No custom furniture. If an item is missing, use the closest one and say so to the user, or write a scene (`scene-contract.md`); the kit elements there can be placed by hand.
+- No custom furniture. If an item is missing, use the closest one and say so to the user, or write a scene (`scene-contract.md`); the kit elements there can be placed by hand, the factory ones included (`conveyor`, `machine`, `robot`, `rack`, `pallet`, `forklift`, `truck`, `workbench`, `bin`, `cart`).
 - `office` has pale walls in any light, and `day` brightens every room and every outdoor place. Pages on carriers are fine there (the ink follows the carrier), and the engine lays a shade under the cover's and the end's words and under a callout page's bare title, as deep as the picture behind them needs (verify `contrast` measures it). A content page that floats with bare white text needs a glass panel behind it (`look.md`). Pick the place by the content first; the light can follow the mood.
 - A failing check on a space (`path`, `depth`, `carrier`) points at the engine, not at your description: the engine places everything and moves the camera. Keep the items that fit the content; do not swap a board for a screen to quiet a check. Report the check and the slide to the user.
 - A `presenter` stands at the left of the board. On a page with many words the camera comes close and may cut the person off: give presenters to boards whose pages are short.

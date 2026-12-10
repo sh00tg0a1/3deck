@@ -77,6 +77,7 @@ node scripts/outline.mjs <flat.html> --init 3deck.json
 
 - **一个地方，室内或室外**，例如：
   - 会议室里的复盘、设计工作室里的评审、办公室里的新人培训
+  - 厂房里的产线讲解、工厂参观、仓储和发货
   - 社区菜园里的一块种植地、公园里的一次漫步、街边店面的一场本地促销
 
   用描述来搭建：`"scene": "space"`（见 [`references/space.md`](references/space.md)）。优先推荐这一种。描述只有几行 JSON，引擎负责摆放每一件物品、布光，并为每一页取景；构建时会检查演示用到的每个名字。其中没有手写的场景代码，所以这是最可靠的路径。
@@ -127,10 +128,10 @@ node scripts/outline.mjs <flat.html> --init 3deck.json
 
 还要问风格（见 [`references/look.md`](references/look.md)）。
 
-- 空间的风格就是地点和光线：`meeting`、`studio`、`office`、`garden`、`park` 或 `street`；`night`、`dusk` 或 `day`。
+- 空间的风格就是地点和光线：`meeting`、`studio`、`office`、`factory`、`garden`、`park` 或 `street`；`night`、`dusk` 或 `day`。
 - 现成场景的风格：工程发光、自然、天气、卡通，或者用户自己的品牌色。技术和商务演讲默认用工程发光。
 
-**一个地方（会议室、菜园、公园、街边店面）优先用空间，其余用现成场景。** 两者都靠配置而不是写代码，效果稳定可靠。新写一个场景是进阶路径：更花时间，也是大多数视觉问题的来源（见 [`references/pitfalls.md`](references/pitfalls.md)）。只有内容放不进其他方案时才提供，并如实说明。
+**一个地方（会议室、厂房、菜园、公园、街边店面）优先用空间，其余用现成场景。** 两者都靠配置而不是写代码，效果稳定可靠。新写一个场景是进阶路径：更花时间，也是大多数视觉问题的来源（见 [`references/pitfalls.md`](references/pitfalls.md)）。只有内容放不进其他方案时才提供，并如实说明。
 
 再问文字放在哪里。这会改变场景的搭法，所以现在就问，每个选项配一行样例：
 
@@ -312,7 +313,7 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 | [`scripts/build.mjs`](../../skills/3deck/scripts/build.mjs) | 平面版 + 引擎 + 场景 → 单个 HTML 文件（对场景运行 `lint.mjs`） |
 | [`scripts/lint.mjs`](../../skills/3deck/scripts/lint.mjs) | 对场景代码做静态检查，找出已知的坑 |
 | [`scripts/verify.mjs`](../../skills/3deck/scripts/verify.mjs) | 在 Chrome 里验收并截图，写出 `sheet.png` 和 `report.json` |
-| [`assets/engine/`](../../skills/3deck/assets/engine/) | 翻页运行时和文字动效（`runtime.*`）、由表格画出的图表（`chart.*`）、3D 舞台和联动（`stage.*`）、元素套件和有界运动（`kit.js`）、场景物体上的内容（`anchor.*`）、由描述搭出的房间（`space.js`，目录在 `space.json`） |
+| [`assets/engine/`](../../skills/3deck/assets/engine/) | 翻页运行时和文字动效（`runtime.*`）、由表格画出的图表（`chart.*`）、3D 舞台和联动（`stage.*`）、元素套件和有界运动（`kit.js`；工厂元素在 `kit-industry.js`，只打进用到它们的演示）、场景物体上的内容（`anchor.*`）、由描述搭出的房间（`space.js`，目录在 `space.json`；厂房在 `space-factory.js`） |
 | [`assets/scenes/`](../../skills/3deck/assets/scenes/) | 现成场景：`tower`、`deepspace`、`meadow`、`rain`、`toon`（以及较早的工作室 `interior`；房间优先用空间）；`_template.js` 用来新做一个 |
 | [`assets/deck-starter.html`](../../skills/3deck/assets/deck-starter.html) | 平面版的起始样式 |
 | [`references/deck-format.md`](references/deck-format.md) | 平面版格式和导入方法 |

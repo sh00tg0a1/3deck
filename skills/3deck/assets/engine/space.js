@@ -40,6 +40,10 @@ window.D3SCENE = function (THREE, api) {
     street: { h: 3.0, ground: '#9d9890', groundTex: 'paving', path: '#9d9890', pathTex: 'paving', edge: 'facade', wood: '#7a5a3e', top: '#8a6a4a', slat: '#6d5a48',
               fabric: '#55606c', leaf: ['#4a6a3c', '#557848', '#3f5e34'], rug: '#3a3a30', trim: '#2a2c30', cove: L.accent2 || '#8FB4E8', exposure: 1.0 }
   };
+  // packs (space-*.js): rooms and items that build.mjs bundles only into a deck whose description uses them. A pack is
+  // { rooms: function (look) -> { name: palette }, items: function (ctx) } (ctx is filled in below, before the layout)
+  var PACKS = window.D3SPACE_PACKS || [];
+  PACKS.forEach(function (p) { if (p.rooms) Object.assign(FIN, p.rooms(L)); });
   var OUT = !!SITE[SPEC.room];
   var F = OUT ? SITE[SPEC.room] : FIN[SPEC.room] || FIN.meeting;
   var MOOD = { night: 1, dusk: 1, day: 1 }[SPEC.light] ? SPEC.light : 'night';
@@ -384,22 +388,25 @@ window.D3SCENE = function (THREE, api) {
   D.display = function () { return 0.55; };
   B.display = function (o) {
     var w = DSIZE[o.size] || DSIZE.m, h = w * 9 / 16, cy = 1.5, pw = w + 1.1, carrier = !!USED[o.name];
-    slats(0, pw, 0, H - 0.42);
+    if (!F.backing) slats(0, pw, 0, H - 0.42);
     var ft = 0.035;
     place('screen', { w: w, stand: false, content: carrier ? 'blank' : (o.content || 'dashboard'), color: L.accent2, color2: L.accent, surface: carrier ? o.name : undefined, shot: { fill: 0.5 } }, 0, cy - h / 2 - ft, 0.074, 0);
     // camera bar on top, low cabinet below with a soundbar and a small plant
     box('metal', '#16171a', 0.52, 0.05, 0.06, 0, cy + h / 2 + ft + 0.05, 0.09, 0, 0.01);
     sph('ceramic', '#0a0a0c', 0.014, 0, cy + h / 2 + ft + 0.05, 0.121);
-    var cw = Math.min(pw - 0.3, w * 1.05), ch = 0.5, cd = 0.42, cz = 0.04 + cd / 2;
-    box('metal', F.trim, cw - 0.08, 0.08, cd - 0.06, 0, 0.04, cz - 0.02, 0, 0.004);
-    var nd = Math.max(2, Math.round(cw / 0.55));
-    for (var i = 0; i < nd; i++) box('wood', F.wood, cw / nd - 0.008, ch - 0.02, 0.02, -cw / 2 + (i + 0.5) * cw / nd, 0.08 + ch / 2, cz + cd / 2 - 0.01, 0, 0.004);
-    box('wood', F.wood, cw, ch, cd - 0.03, 0, 0.08 + ch / 2, cz - 0.015, 0, 0.008);
-    box('wood', F.top, cw + 0.02, 0.03, cd + 0.02, 0, 0.08 + ch + 0.015, cz, 0, 0.006);
-    var ty = 0.08 + ch + 0.03;
-    box('metal', '#141518', 0.9, 0.07, 0.09, 0, ty + 0.035, cz - 0.08, 0, 0.02);
-    plant(cw / 2 - 0.25, cz, 0.55, '#d8d4cc');
-    for (i = 0; i < 4; i++) onto('paper', pick(BOOKC), 0.24 - i * 0.01, 0.03, 0.3, -cw / 2 + 0.3, ty + i * 0.03, cz, 0.08 * i, 0.004);
+    if (F.backing) F.backing(ctx, { w: pw, screen: w, h: h, cy: cy });
+    else {
+      var cw = Math.min(pw - 0.3, w * 1.05), ch = 0.5, cd = 0.42, cz = 0.04 + cd / 2;
+      box('metal', F.trim, cw - 0.08, 0.08, cd - 0.06, 0, 0.04, cz - 0.02, 0, 0.004);
+      var nd = Math.max(2, Math.round(cw / 0.55));
+      for (var i = 0; i < nd; i++) box('wood', F.wood, cw / nd - 0.008, ch - 0.02, 0.02, -cw / 2 + (i + 0.5) * cw / nd, 0.08 + ch / 2, cz + cd / 2 - 0.01, 0, 0.004);
+      box('wood', F.wood, cw, ch, cd - 0.03, 0, 0.08 + ch / 2, cz - 0.015, 0, 0.008);
+      box('wood', F.top, cw + 0.02, 0.03, cd + 0.02, 0, 0.08 + ch + 0.015, cz, 0, 0.006);
+      var ty = 0.08 + ch + 0.03;
+      box('metal', '#141518', 0.9, 0.07, 0.09, 0, ty + 0.035, cz - 0.08, 0, 0.02);
+      plant(cw / 2 - 0.25, cz, 0.55, '#d8d4cc');
+      for (i = 0; i < 4; i++) onto('paper', pick(BOOKC), 0.24 - i * 0.01, 0.03, 0.3, -cw / 2 + 0.3, ty + i * 0.03, cz, 0.08 * i, 0.004);
+    }
     pt(o.name, 0, cy, 0.1, w * 0.5);
     return { focus: [0, 1.3, 0.3], r: pw * 0.5, lamp: [0, H - 0.7, 1.3] };
   };
@@ -979,8 +986,16 @@ window.D3SCENE = function (THREE, api) {
     return { focus: [0, at[0], ZB - at[1]], r: w * 0.6, lamp: [0, 2.6, 0.6] };
   };
 
+  // ---------- what packs build with ----------
+  var openings = [], SLOT = {};
+  var ctx = { THREE: THREE, api: api, S: S, kit: kit, L: L, F: F, H: H, ZB: ZB, ZF: ZF, MOOD: MOOD, USED: USED, PI: PI, R: R, rr: rr, pick: pick,
+    W: W, D: D, B: B, SLOT: SLOT, LIST: LIST, box: box, onto: onto, cyl: cyl, sph: sph, rod: rod, put: put, cylG: cylG, sphG: sphG,
+    place: place, pt: pt, pto: pto, anchorAt: anchorAt, aim: aim, wp: wp, push: push, pop: pop, reset: reset, presenterAt: presenterAt,
+    plant: plant, slats: slats, openings: openings, windows: windows };
+  PACKS.forEach(function (p) { if (p.items) p.items(ctx); });
+
   // ---------- layout: one station per zone, along the back wall ----------
-  var slotOf = function (it) { return it.type === 'board' && it.stand ? 'side' : { table: 'front', person: 'front', desk: 'side', lounge: 'side', plant: 'side', shelf: 'side', book: 'side',
+  var slotOf = function (it) { return it.type === 'board' && it.stand ? 'side' : SLOT[it.type] || { table: 'front', person: 'front', desk: 'side', lounge: 'side', plant: 'side', shelf: 'side', book: 'side',
     beds: 'front', bench: 'front', picnic: 'front', flowers: 'front', floor: 'front', sky: 'sky', shed: 'side', tap: 'side', compost: 'side', tools: 'side', tree: 'side', lamp: 'side' }[it.type] || 'wall'; };
   var GAP = 1.4;
   var stations = [];
@@ -1013,7 +1028,6 @@ window.D3SCENE = function (THREE, api) {
   var X = [0];
   for (k = 1; k < NZ; k++) X.push(X[k - 1] + stations[k - 1].hw + stations[k].hw + GAP);
   var X_MIN = X[0] - stations[0].hw - 1.8, X_MAX = X[NZ - 1] + stations[NZ - 1].hw + 1.8;
-  var openings = [];
 
   // ---------- build the stations ----------
   var lampPos = [];
@@ -1131,7 +1145,7 @@ window.D3SCENE = function (THREE, api) {
   box('floor', F.floor, LX, 0.2, ZF - ZB + 0.6, CXX, -0.1, CZ, 0, 0);
   box('ceil', F.ceil, LX, 0.2, ZF - ZB + 0.6, CXX, H + 0.1, CZ, 0, 0);
   // linear light slots in the ceiling, with a dark reveal
-  [ZB + 1.6, ZB + 4.6].forEach(function (z) {
+  if (F.slots !== false) [ZB + 1.6, ZB + 4.6].forEach(function (z) {
     box('metal', F.trim, LEN - 1.2, 0.006, 0.12, CX, H - 0.003, z, 0, 0.001);
     box('glow', F.slot, LEN - 1.4, 0.01, 0.05, CX, H - 0.005, z, 0, 0.002);
   });
@@ -1151,8 +1165,9 @@ window.D3SCENE = function (THREE, api) {
     box('paint', '#6b5a48', 0.04, 2.2, 1.0, x + 2.37, 1.1, CZ + 1.2, 0, 0.004);
     box('glow', '#ffe6c8', 0.02, 0.03, ZF - ZB - 0.4, x + 2.25, H - 0.2, CZ, 0, 0.002);
   })();
-  // the near end: a window wall onto the city
-  (function () {
+  // the near end: a window wall onto the city, or the room's own end wall (F.nearEnd: a factory's roller door)
+  if (F.nearEnd) { reset(); F.nearEnd(ctx, { x: X_MIN, cz: CZ }); reset(); }
+  else (function () {
     var x = X_MIN, span = ZF - ZB - 1.2, n = 4;
     for (var i = 0; i <= n; i++) box('metal', F.trim, 0.08, H - 0.5, 0.06, x + 0.02, 0.25 + (H - 0.5) / 2, ZB + 0.6 + span * i / n, 0, 0.004);
     box('metal', F.trim, 0.12, 0.08, span + 0.1, x + 0.02, 0.25, ZB + 0.6 + span / 2, 0, 0.004);
@@ -1178,12 +1193,14 @@ window.D3SCENE = function (THREE, api) {
     reset();
     var gx = X[k] + stations[k].hw + GAP / 2;
     push(gx, 0, ZB);
-    if (k % 2 === 0) plant(0, 0.4, 1.7); else slats(0, 0.9, 0, H - 0.42);
+    if (F.between) F.between(ctx, k); else if (k % 2 === 0) plant(0, 0.4, 1.7); else slats(0, 0.9, 0, H - 0.42);
     pop();
   }
   // ends: a plant by the window wall, a low bench by the glass
   reset();
-  plant(X_MIN + 0.8, ZB + 0.6, 1.8);
+  if (!F.nearEnd) plant(X_MIN + 0.8, ZB + 0.6, 1.8);
+  // the room's own fittings (a factory's trusses, high-bay lamps, columns and floor lines)
+  if (F.shell) { reset(); F.shell(ctx, { x0: X_MIN, x1: X_MAX, cx: CX, len: LEN, X: X, stations: stations }); }
   finalize();
 
   // ---------- outside: what the windows show ----------
@@ -1207,10 +1224,10 @@ window.D3SCENE = function (THREE, api) {
   }, true);
   var skyMat = new THREE.MeshBasicMaterial({ map: skyTex, fog: false, color: MOOD === 'day' ? 0xffffff : 0x8890a8 });
   windows.forEach(function (wn) { var p = new THREE.Mesh(new THREE.PlaneGeometry(26, 13), skyMat); p.position.set(wn.x, 3.2, ZB - 9); S.add(p); });
-  var endSky = new THREE.Mesh(new THREE.PlaneGeometry(30, 15), skyMat); endSky.rotation.y = PI / 2; endSky.position.set(X_MIN - 10, 3.2, CZ); S.add(endSky);
+  if (!F.nearEnd) { var endSky = new THREE.Mesh(new THREE.PlaneGeometry(30, 15), skyMat); endSky.rotation.y = PI / 2; endSky.position.set(X_MIN - 10, 3.2, CZ); S.add(endSky); }
   // the near end is open glass: fill it with a pane so the room reads as closed
   var pane = new THREE.Mesh(new THREE.PlaneGeometry(ZF - ZB, H), MAT.glass.m.clone()); pane.material.vertexColors = false; pane.material.color = new THREE.Color('#8fa8c0');
-  pane.rotation.y = PI / 2; pane.position.set(X_MIN + 0.01, H / 2, CZ); S.add(pane);
+  pane.rotation.y = PI / 2; pane.position.set(X_MIN + 0.01, H / 2, CZ); if (!F.nearEnd) S.add(pane);
   // corridor glow beyond the glass
   var corr = new THREE.PointLight(0xffe2c0, 0.6, 7, 1.6); corr.position.set(X_MAX + 1.2, 2.4, CZ); S.add(corr);
 

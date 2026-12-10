@@ -73,6 +73,7 @@ If the user named a scene or a metaphor, start from it. Otherwise, **work the sc
 
 - **One place, indoors or out**, for example:
   - a retrospective in a meeting room, a design review in a studio, onboarding in an office
+  - a production line, a plant tour, warehousing and shipping in a factory hall
   - a community garden on a garden plot, a walk in a park, a local shop campaign on a street front
   
   Build it from a description: `"scene": "space"` (`references/space.md`). Recommend this first. The description is a few lines of JSON. The engine places every item, lights the place and frames every page. The build checks every name the deck uses. Nothing in it is hand-written scene code, so it is the most reliable path.
@@ -121,10 +122,10 @@ Community garden by day (from the content)
 ```
 
 Also ask about the style (`references/look.md`).
-- For a space, the style is the place and its light: `meeting`, `studio`, `office`, `garden`, `park` or `street`; `night`, `dusk` or `day`.
+- For a space, the style is the place and its light: `meeting`, `studio`, `office`, `factory`, `garden`, `park` or `street`; `night`, `dusk` or `day`.
 - For a ready-made scene: engineering glow, natural, weather, cartoon, or the user's brand colours. Default to engineering glow for technical and business talks.
 
-**Prefer a space for one place (a room, a garden, a park, a street front) and a ready-made scene for the rest.** Both are configured, not coded, and give a good result reliably. Writing a new scene is the advanced path: it takes longer, and it is where most visual faults come from (`references/pitfalls.md`). Offer it when nothing else fits the content, and say so.
+**Prefer a space for one place (a room, a factory hall, a garden, a park, a street front) and a ready-made scene for the rest.** Both are configured, not coded, and give a good result reliably. Writing a new scene is the advanced path: it takes longer, and it is where most visual faults come from (`references/pitfalls.md`). Offer it when nothing else fits the content, and say so.
 
 Then ask where the text lives. This changes how the scene is built, so ask it now, with a one-line sample of each:
 
@@ -307,7 +308,7 @@ Every script runs on Node.js 22+ and needs no packages; `verify.mjs` also needs 
 | `scripts/build.mjs` | flat deck + engine + scene → one HTML file (runs `lint.mjs` on the scene) |
 | `scripts/lint.mjs` | static checks on scene code for known pitfalls |
 | `scripts/verify.mjs` | verify in Chrome and take screenshots; writes `sheet.png` and `report.json` |
-| `assets/engine/` | slide runtime and text motion (`runtime.*`), charts drawn from tables (`chart.*`), 3D stage and cues (`stage.*`), element kit and bounded motion (`kit.js`), content on scene objects (`anchor.*`), rooms built from a description (`space.js`, its catalog `space.json`) |
+| `assets/engine/` | slide runtime and text motion (`runtime.*`), charts drawn from tables (`chart.*`), 3D stage and cues (`stage.*`), element kit and bounded motion (`kit.js`; factory elements in `kit-industry.js`, bundled only into decks that use them), content on scene objects (`anchor.*`), rooms built from a description (`space.js`, its catalog `space.json`; the factory hall in `space-factory.js`) |
 | `assets/scenes/` | ready-made scenes: `tower`, `deepspace`, `meadow`, `rain`, `toon` (and the older studio `interior`; prefer a space for rooms); `_template.js` starts a new one |
 | `assets/deck-starter.html` | starting style for a flat deck |
 | `references/deck-format.md` | the flat deck format and how to import |

@@ -176,6 +176,21 @@ Elements and their options:
 | `generator` | Backup generator: orange body in a tube frame with an exhaust, a small panel and indicator lights. `w`. |
 | `person` | `pose: 'stand'\|'sit'\|'walk'\|'point'\|'umbrella'`, `variant: 'astronaut'`, `seat` (seat height for `sit`), `target` (`[x,y,z]` for `point`), `seed`, `shirt`, `pants`, `skin`, `hair`, `speed`, `umbrella` (colour), `walk: true` (an umbrella person gets swinging legs under `kit.walkPath`). About 1.75 m, simple primitives; clothes come from a muted palette via `api.rnd(seed)` |
 
+Factory, warehouse and dock elements come in a pack (`kit-industry.js`). `build.mjs` bundles it only when the scene calls one of them with the name written out, `kit.build('conveyor', ...)` (also `kit.parts`, `kit.instanced`); a name held in a variable is not seen, and the call then stops on an unknown element. They take the common options and every style:
+
+| Element | Options |
+| --- | --- |
+| `conveyor` | A belt conveyor on legs along x, a drive motor, an e-stop. `len` (3), `w` (belt width, 0.6), `h` (belt top, 0.85), `goods: 'box'\|'part'\|'none'`, `gap` (between goods, 0.9) |
+| `machine` | A machining cell: a sliding door with a window, a control panel on an arm, a stack light. `w` (1.8), `h` (2.1), `d` (1.5), `status: 'run'\|'wait'\|'stop'` (green, amber, red). `tunnel: true`: a hood over a conveyor instead, open at both ends behind strip curtains (`belt`, the belt top, 0.85) |
+| `robot` | A six-axis arm on a pedestal, reaching toward +Z. `reach` (1.3; the tool ends about 1.2 m up and 0.85 m out, over a belt in front), `pose: 'reach'\|'up'`, `color` |
+| `rack` | Pallet racking, blue uprights and orange beams, pallets of cartons on each level. `bays` (2, 2.7 m each), `levels` (3, counting the floor), `fill` (0-1, 0.75). About 1.1 m deep |
+| `pallet` | A wooden pallet with cartons. `layers` (2), `wrap` (true: stretch film), `load: false` for an empty pallet |
+| `forklift` | A counterbalance forklift, forks toward +Z, an amber beacon. `load` (a pallet on the forks), `lift` (fork height, 0.15), `color` |
+| `truck` | A box truck, about 7.6 m: the cab toward +Z, loading doors at -Z. `open` (doors swung back, cartons inside, a light in the box), `color`, `stripe` |
+| `workbench` | A steel bench with a pegboard and a light bar. `w` (1.6), `kind: 'assembly'\|'inspect'` (bins on a rail and a driver; or a surface plate, a dial gauge, a magnifier and a measuring screen) |
+| `bin` | An open plastic tote, 0.6 x 0.4 x 0.3. `color` (blue; red for rejects), `label`, `w`, `d`, `h` |
+| `cart` | A picking trolley, two shelves of bins, a push handle at -X. `bins` (3 a shelf) |
+
 ### Content surfaces
 
 An element that can carry slide content takes `surface: '<name>'` (`frame`, `board`, `book`, `screen`, `plaque`, `sign`). It then draws a blank face and registers a rectangle through `api.surface(name, object3D, { w, h, kind })` (skipped when `api.surface` does not exist). The rectangle is centred in the object's local space and faces +Z. `kind` is `frame`, `board`, `screen`, `plaque` or `paper`. A book registers two page surfaces, `<name>.L` and `<name>.R`, each with `reveal(t)` that calls `book.open(t)`.

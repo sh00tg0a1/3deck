@@ -814,7 +814,7 @@ window.D3KIT = function (THREE, api) {
     o.style = o.style || kit.style; o.S = o.scale || 1; o.name = name; return o;
   };
   var solve = function (name, opts) {
-    var el = E[name]; if (!el) throw new Error('3deck kit: unknown element ' + name);
+    var el = E[name]; if (!el) throw new Error('3deck kit: unknown element ' + name + ' (this deck has ' + Object.keys(E).join(', ') + '). A pack element (conveyor, robot, rack, truck ...) is bundled only when the scene writes its name in the call: kit.build(\'' + name + '\', ...)');
     var o = normOpts(name, opts), c = new Coll();
     el(c, o);
     var parts = finish(c, o.S);
@@ -823,6 +823,8 @@ window.D3KIT = function (THREE, api) {
   };
   var vec = function (a, S) { return new V3(a[0] * S, a[1] * S, a[2] * S); };
 
+  // element packs (kit-*.js): build.mjs bundles one only into a deck that uses its elements; each adds them to E
+  (window.D3KIT_PACKS || []).forEach(function (pack) { pack(E); });
   kit.names = Object.keys(E);
   kit.parts = function (name, opts) { return solve(name, opts); };
 

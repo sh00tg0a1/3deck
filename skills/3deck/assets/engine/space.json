@@ -1,12 +1,13 @@
 {
-  "about": "The catalog of the space builder (engine/space.js). build.mjs validates a 3deck.json \"space\" against it and lists the names each item offers; references/space.md documents it for people. A room is indoors or outdoors (\"outdoor\" lists the outdoor ones); an item with \"where\" fits only there, an item without it fits both.",
+  "about": "The catalog of the space builder (engine/space.js). build.mjs validates a 3deck.json \"space\" against it and lists the names each item offers; references/space.md documents it for people. A room is indoors or outdoors (\"outdoor\" lists the outdoor ones); an item with \"where\" fits only there, an item without it fits both. A room or item from a pack (\"packs\": a space-<name>.js and the kit packs it builds with) is bundled only into decks that use it.",
   "rooms": {
     "meeting": "a modern meeting room: charcoal walls, walnut slat panels, dark polished floor, linear pendants, a thin LED line along the ceiling",
     "studio": "a warm studio: plaster walls, oak floor, concrete ceiling, warm lamps",
     "office": "a bright office: pale walls, light oak, white ceiling, daylight",
     "garden": "an outdoor garden plot: lawn, a gravel path, a timber fence with a hedge and trees behind it",
     "park": "an outdoor park: lawn, a paved path, a low clipped hedge, a row of trees",
-    "street": "an outdoor street front: paving, shop fronts and the facades above them, a kerb and the road"
+    "street": "an outdoor street front: paving, shop fronts and the facades above them, a kerb and the road",
+    "factory": "a factory hall: grey block walls with a darker dado, a concrete floor with yellow walkway lines, steel roof trusses, high-bay lamps, steel columns between the stations, a band of high windows"
   },
   "light": {
     "night": "evening outside the windows (city lights), the room lit by its own lamps",
@@ -161,7 +162,13 @@
       "options": {
         "person": "bool"
       },
-      "where": "indoor"
+      "where": "indoor",
+      "when": {
+        "person": [
+          "person",
+          true
+        ]
+      }
     },
     "lounge": {
       "slot": "side",
@@ -344,11 +351,152 @@
       "options": {
         "w": "number"
       }
+    },
+    "line": {
+      "slot": "front",
+      "where": "indoor",
+      "rooms": [
+        "factory"
+      ],
+      "pack": "factory",
+      "about": "a production line: a conveyor along the wall with a work cell for each step (a robot arm, a worker, or a machine hood over the belt), each cell outlined in yellow tape; each step is a point name.<step>; by: who works each step, in order (robot, person, machine in turn by default)",
+      "list": "steps",
+      "free": true,
+      "min": 1,
+      "max": 4,
+      "default": [
+        "a",
+        "b",
+        "c"
+      ],
+      "options": {
+        "steps": "list",
+        "by": "list"
+      },
+      "by_values": [
+        "robot",
+        "person",
+        "machine"
+      ]
+    },
+    "machine": {
+      "slot": "side",
+      "where": "indoor",
+      "rooms": [
+        "factory"
+      ],
+      "pack": "factory",
+      "about": "a machining cell against the wall: a sliding door with a window, a control panel on an arm, a stack light; status lights it green (run), amber (wait) or red (stop)",
+      "parts": [
+        "panel",
+        "light"
+      ],
+      "options": {
+        "status": [
+          "run",
+          "wait",
+          "stop"
+        ]
+      }
+    },
+    "rack": {
+      "slot": "side",
+      "where": "indoor",
+      "rooms": [
+        "factory"
+      ],
+      "pack": "factory",
+      "about": "pallet racking against the wall, blue uprights and orange beams, pallets of cartons on each level; cart: a picking trolley of bins in front of it",
+      "parts": [
+        "cart"
+      ],
+      "when": {
+        "cart": [
+          "cart",
+          false
+        ]
+      },
+      "options": {
+        "bays": "int",
+        "levels": "int",
+        "cart": "bool"
+      }
+    },
+    "pallets": {
+      "slot": "front",
+      "where": "indoor",
+      "rooms": [
+        "factory"
+      ],
+      "pack": "factory",
+      "about": "a staging lane of wrapped pallets outlined in tape, and a forklift bringing one more",
+      "parts": [
+        "forklift"
+      ],
+      "when": {
+        "forklift": [
+          "forklift",
+          true
+        ]
+      },
+      "options": {
+        "count": "int",
+        "forklift": "bool"
+      }
+    },
+    "dock": {
+      "slot": "wall",
+      "where": "indoor",
+      "rooms": [
+        "factory"
+      ],
+      "pack": "factory",
+      "about": "a loading door in the back wall with a truck backed up to it, its doors open and cartons inside; a dock shelter, the roller door rolled up, a leveller plate and a green traffic light",
+      "parts": [
+        "truck",
+        "door"
+      ],
+      "options": {}
+    },
+    "inspect": {
+      "slot": "front",
+      "where": "indoor",
+      "rooms": [
+        "factory"
+      ],
+      "pack": "factory",
+      "about": "an inspection bench: a surface plate, a dial gauge, a part under the magnifier, a measuring screen; a green bin for good parts (ok) and a red one for rejects (ng); an inspector at its end",
+      "parts": [
+        "piece",
+        "ok",
+        "ng",
+        "person"
+      ],
+      "when": {
+        "person": [
+          "person",
+          true
+        ]
+      },
+      "options": {
+        "person": "bool"
+      }
     }
   },
   "outdoor": [
     "garden",
     "park",
     "street"
-  ]
+  ],
+  "packs": {
+    "factory": {
+      "file": "space-factory.js",
+      "kit": [
+        "industry"
+      ],
+      "rooms": [
+        "factory"
+      ]
+    }
+  }
 }

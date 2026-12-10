@@ -180,6 +180,21 @@ var forest = api.kit.instanced('tree', { style: 'toon' }, [{ x: 4, z: 2, ry: 1.2
 | `generator` | 备用发电机：管架里的橙色机身，带排气管、一块小面板和指示灯。`w` |
 | `person` | `pose: 'stand'\|'sit'\|'walk'\|'point'\|'umbrella'`、`variant: 'astronaut'`、`seat`（`sit` 的座面高度）、`target`（`point` 用的 `[x,y,z]`）、`seed`、`shirt`、`pants`、`skin`、`hair`、`speed`、`umbrella`（颜色）、`walk: true`（打伞的人在 `kit.walkPath` 下腿会摆动）。约 1.75 m，用简单的基本几何体；衣服的颜色通过 `api.rnd(seed)` 从一组柔和的色板里取 |
 
+工厂、仓库和装卸口的元素放在一个单独的包里（`kit-industry.js`）。只有场景在调用里写出元素名，如 `kit.build('conveyor', ...)`（`kit.parts`、`kit.instanced` 同样），`build.mjs` 才会把它打进去；名字放在变量里时看不到，调用会因为元素不存在而停下。它们接受通用选项，三种风格都能用：
+
+| 元素 | 选项 |
+| --- | --- |
+| `conveyor` | 带支腿的皮带输送机，沿 x 方向，带驱动电机和急停按钮。`len`（3）、`w`（带宽，0.6）、`h`（带面高度，0.85）、`goods: 'box'\|'part'\|'none'`、`gap`（货物间距，0.9） |
+| `machine` | 加工单元：带观察窗的推拉门、装在摆臂上的控制面板、三色灯。`w`（1.8）、`h`（2.1）、`d`（1.5）、`status: 'run'\|'wait'\|'stop'`（绿、黄、红）。`tunnel: true`：改成罩在输送带上的设备罩，两端开口挂着软帘（`belt`：带面高度，0.85） |
+| `robot` | 底座上的六轴机械臂，朝 +Z 伸出。`reach`（1.3；工具端约在 1.2 米高、前方 0.85 米处，正好在前面输送带的上方）、`pose: 'reach'\|'up'`、`color` |
+| `rack` | 托盘货架：蓝色立柱、橙色横梁，每层放着装纸箱的托盘。`bays`（2，每格 2.7 米）、`levels`（3，含地面一层）、`fill`（0-1，0.75）。进深约 1.1 米 |
+| `pallet` | 装着纸箱的木托盘。`layers`（2）、`wrap`（true：缠绕膜）、`load: false` 为空托盘 |
+| `forklift` | 平衡重式叉车，货叉朝 +Z，顶上一盏黄色警示灯。`load`（货叉上放一个托盘）、`lift`（货叉高度，0.15）、`color` |
+| `truck` | 厢式货车，约 7.6 米：车头朝 +Z，装卸门在 -Z。`open`（车门向两侧打开，里面有纸箱，车厢里亮着灯）、`color`、`stripe` |
+| `workbench` | 钢制工作台，带洞洞板和灯条。`w`（1.6）、`kind: 'assembly'\|'inspect'`（导轨上的零件盒和一把电批；或者平板、百分表、放大镜和测量屏） |
+| `bin` | 敞口塑料周转箱，0.6 x 0.4 x 0.3。`color`（蓝色；不良品用红色）、`label`、`w`、`d`、`h` |
+| `cart` | 拣货车，两层放着周转箱，推把在 -X 端。`bins`（每层 3 个） |
+
 ### 内容表面
 
 能承载幻灯片内容的元素带有 `surface: '<name>'`（`frame`、`board`、`book`、`screen`、`plaque`、`sign`）。这时它画一个空白的面，并通过 `api.surface(name, object3D, { w, h, kind })` 注册一个矩形（`api.surface` 不存在时跳过）。矩形居中在物体的局部空间里，朝向 +Z。`kind` 是 `frame`、`board`、`screen`、`plaque` 或 `paper`。书会注册两个页面表面，`<name>.L` 和 `<name>.R`，各带一个 `reveal(t)`，它调用 `book.open(t)`。

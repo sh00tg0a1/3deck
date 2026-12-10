@@ -272,6 +272,8 @@ const spaceNames = space => {
         const i = parts.indexOf('people');
         if (i >= 0) parts.splice(i, 1);
       }
+      // "when": { part: [option, default] }, a part that is there only while that option is on (desk person, rack cart)
+      for (const [p, [opt, def]] of Object.entries(meta.when || {})) if (!truthy(get(it, opt, def)) && parts.includes(p)) parts.splice(parts.indexOf(p), 1);
       if (truthy(meta.list)) parts.push(...get(it, meta.list, get(meta, 'default', [])));
       for (const p of parts) out.push([k, t, `${n}.${p}`, 'point']);
     }
@@ -303,6 +305,30 @@ const spaceUsed = (text, space) => {
   }
   if (errs.length) die('the deck names things the space does not have (node scripts/build.mjs 3deck.json --names lists them):\n  ' + errs.join('\n  '));
   return [...used].sort();
+};
+
+// ---------- packs: elements and rooms a deck carries only when it uses them ----------
+// kit-<name>.js adds kit elements (E.<element> = function ...); space-<name>.js adds rooms and items to the space builder,
+// listed in space.json "packs" with the kit packs it builds with. A deck that uses none of them carries none of their bytes.
+const KIT_PACKS = fs.readdirSync(ENGINE).filter(f => /^kit-[a-z]+\.js$/.test(f)).sort().map(f => {
+  const src = readText(path.join(ENGINE, f));
+  return { name: f.slice(4, -3), file: f, elements: [...src.matchAll(/\bE\.([A-Za-z]+) = function/g)].map(m => m[1]) };
+});
+const packsFor = (sceneRef, sceneSrc, space) => {
+  const spacePacks = [], kitPacks = new Set();
+  if (sceneRef === 'space' && isObj(space)) {
+    const types = new Set();
+    for (const st of get(space, 'stations') || []) for (const it of (isObj(st) ? get(st, 'items') : st) || []) if (isObj(it)) types.add(get(it, 'type'));
+    for (const [name, pk] of Object.entries(CATALOG.packs || {})) {
+      const uses = (pk.rooms || []).includes(get(space, 'room', 'meeting')) || [...types].some(t => get(get(CATALOG.items, t, {}), 'pack') === name);
+      if (uses) { spacePacks.push(pk.file); (pk.kit || []).forEach(k => kitPacks.add(k)); }
+    }
+  } else {
+    // a scene of its own: a pack comes along when the scene builds one of its elements by name, kit.build('conveyor', ...)
+    // (also .parts and .instanced); a name held in a variable is not seen, and kit.build then stops on an unknown element
+    for (const kp of KIT_PACKS) if (kp.elements.some(e => new RegExp(`\\.(build|parts|instanced)\\(\\s*['"]${e}['"]`).test(sceneSrc))) kitPacks.add(kp.name);
+  }
+  return { kit: KIT_PACKS.filter(kp => kitPacks.has(kp.name)).map(kp => kp.file), space: spacePacks };
 };
 
 const scenePath = (ref, cfgDir) => {
@@ -361,6 +387,7 @@ const build = (cfg, cfgDir, v) => {
   for (const w of warnings) console.log('build: lint warning:', w);
   if (errors.length) die('the scene has problems that break on real GPUs or offline (references/pitfalls.md):\n  ' + errors.join('\n  '));
   const sceneSrc = readText(sceneFile);
+  const packs = packsFor(sceneRef, sceneSrc, get(v, 'space', get(cfg, 'space')));
   const css = ['runtime.css', 'stage.css', 'anchor.css', 'chart.css'].map(f => readText(path.join(ENGINE, f))).join('');
   const vars = `:root{--d3-bg:${get(look, 'bg', '#04060A')};--d3-accent:${get(look, 'accent', '#4FD8FF')};--d3-accent2:${get(look, 'accent2', '#3BE0A0')};--d3-dim:${get(look, 'dim', '#8FA3B8')}}`;
   const theme = get(look, 'theme', 'dark');
@@ -370,7 +397,9 @@ const build = (cfg, cfgDir, v) => {
     readText(path.join(ENGINE, 'chart.js')),     // before runtime.js: it wraps chart tables so the runtime sees one block
     readText(path.join(ENGINE, 'runtime.js')),
     readText(path.join(ENGINE, 'kit.js')),
+    ...packs.kit.map(f => readText(path.join(ENGINE, f))),
     sceneSrc,
+    ...packs.space.map(f => readText(path.join(ENGINE, f))),
     readText(path.join(ENGINE, 'anchor.js')),
     readText(path.join(ENGINE, 'stage.js')),
   ].join('\n');
