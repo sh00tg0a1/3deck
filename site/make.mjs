@@ -3,8 +3,9 @@
 //
 // usage: node site/make.mjs <out-dir>      writes <out-dir>/index.html (English) and <out-dir>/zh/index.html
 // Thumbnails come from site/shots/<scene>.jpg; the demo decks themselves are built by skills/3deck/scripts/build.mjs.
-// Each card also plays a short clip of its demo, site/clips/<scene>-<lang>.mp4 (made by site/record.mjs), inlined: it is
-// decoded and played only while the card is on screen, and never with reduced motion (the still thumbnail stays).
+// Each card also holds a short clip of its demo, site/clips/<scene>-<lang>.mp4 (made by site/record.mjs), inlined. With a
+// mouse it plays while the pointer (or keyboard focus) is on its card; a touch screen plays it while the card is on
+// screen; with reduced motion it never plays and the still thumbnail stays.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,6 +79,24 @@ const SCENES = [
     "把空地变成社区花园",
     "Corners of a garden built from a description",
     "按描述生成的花园里的几处角落"
+  ],
+  [
+    "techdoc",
+    "Tower · floating text",
+    "塔 · 浮动文字",
+    "How to write a technical design",
+    "怎么写一份技术方案",
+    "Words on glass panels on the left, the tower on the right",
+    "文字在左侧玻璃面板上，塔在右边"
+  ],
+  [
+    "tutorial",
+    "Level map",
+    "关卡地图",
+    "The 3deck tutorial",
+    "3deck 使用教程",
+    "Level by level across a cartoon map, in a scene written for this talk",
+    "卡通地图上一关一关往前走，场景是为这份讲稿专门写的"
   ]
 ];
 
@@ -93,7 +112,7 @@ const TEXT = {
     "switch_href": "zh/",
     "switch_lang": "zh-CN",
     "demos": "Demos",
-    "demos_note": "Seven scenes, each with a themed deck of about ten slides. Every demo is a single HTML file. ← → navigate, G contents, M motion off.",
+    "demos_note": "Nine demos, each with a themed deck. Every demo is a single HTML file. ← → navigate, G contents, M motion off.",
     "open": "Open",
     "alt": "中文版",
     "alt_lang": "zh-CN",
@@ -147,7 +166,7 @@ const TEXT = {
     "switch_href": "../",
     "switch_lang": "en",
     "demos": "演示",
-    "demos_note": "七个场景，各配一份十页左右的主题演示，每个演示都是单个 HTML 文件。← → 翻页，G 目录，M 关掉动效。",
+    "demos_note": "九个演示，各配一份主题讲稿，每个都是单个 HTML 文件。← → 翻页，G 目录，M 关掉动效。",
     "open": "打开",
     "alt": "English",
     "alt_lang": "en",
@@ -199,20 +218,40 @@ const BRAND = '<span class="brand"><span>3</span>deck</span>';
 const e = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 const dataUri = (p, mime) => `data:${mime};base64,` + fs.readFileSync(p).toString('base64');
 
-// plays each card's clip while the card is on screen; with reduced motion the still thumbnail stays
+// plays a card's clip while the pointer is on it (a touch screen: while it is on screen); reduced motion keeps the still
 const PLAY = `(() => {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const load = v => {
     if (v.src) return;
     const b = atob(document.getElementById(v.dataset.clip).textContent.trim()), u = new Uint8Array(b.length);
     for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    v.preload = 'auto';
     v.src = URL.createObjectURL(new Blob([u], { type: 'video/mp4' }));
   };
-  const io = new IntersectionObserver(es => es.forEach(en => {
-    const v = en.target;
-    if (en.isIntersecting) { load(v); v.play().catch(() => {}); } else v.pause();
-  }), { threshold: 0.35 });
-  document.querySelectorAll('video[data-clip]').forEach(v => { v.addEventListener('playing', () => v.classList.add('on'), { once: true }); io.observe(v); });
+  const play = v => { clearTimeout(v.t); v.want = true; load(v); v.play().catch(() => {}); };
+  // fade back to the still, then rewind so the next hover starts from the top
+  const stop = v => {
+    v.want = false; v.pause(); v.classList.remove('on');
+    clearTimeout(v.t); v.t = setTimeout(() => { if (!v.want) v.currentTime = 0; }, 400);
+  };
+  const vids = [...document.querySelectorAll('video[data-clip]')];
+  vids.forEach(v => v.addEventListener('playing', () => { if (v.want) v.classList.add('on'); }));
+  const seen = f => {
+    if (!('IntersectionObserver' in window)) return vids.forEach(v => f(v, true));
+    const io = new IntersectionObserver(es => es.forEach(en => f(en.target, en.isIntersecting, io)), { threshold: 0.35 });
+    vids.forEach(v => io.observe(v));
+  };
+  if (matchMedia('(hover: hover)').matches) {
+    vids.forEach(v => {
+      const card = v.closest('.card');
+      card.addEventListener('mouseenter', () => play(v));
+      card.addEventListener('mouseleave', () => stop(v));
+      card.addEventListener('focusin', () => play(v));
+      card.addEventListener('focusout', e => { if (!card.contains(e.relatedTarget) && !card.matches(':hover')) stop(v); });
+    });
+    // decode a clip once its card comes on screen, so a hover starts at once
+    seen((v, on, io) => { if (on) { load(v); if (io) io.unobserve(v); } });
+  } else seen((v, on) => (on ? play(v) : stop(v)));
 })();`;
 
 const page = t => {

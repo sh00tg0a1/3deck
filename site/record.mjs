@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Record the short clips that play in the landing pages' demo cards: site/clips/<scene>-<lang>.mp4.
 // usage: node site/record.mjs [scene ...]       (default: every scene in site/make.mjs, both languages)
-// Each clip is the deck as it plays: the cover, then the first page of the first three chapters, each held a moment.
+// Each clip is the deck as it plays: the cover, then the first page of the first three chapters (or the slides in PICK),
+// each held a moment.
 // Needs the demos built first (node skills/3deck/scripts/build.mjs demo/<scene>/3deck.json), Chrome and ffmpeg.
 // Run it by hand when a demo changes; the clips are committed like site/shots.
 import fs from 'node:fs';
@@ -12,7 +13,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'site', 'clips');
-const SCENES = ['tower', 'deepspace', 'garden', 'rain', 'meadow', 'interior', 'toon'];
+const SCENES = ['tower', 'deepspace', 'garden', 'rain', 'meadow', 'interior', 'toon', 'techdoc', 'tutorial'];
+// the slides a clip stops at; by default the first page of the first STOPS zones. The tutorial's zones open on map pages,
+// so its clip drives to level 1, goes into that level, and drives on to level 2.
+const PICK = { tutorial: [1, 2, 3] };
 const LANGS = ['en', 'zh'];
 const W = 640, H = 360, FPS = 18;
 const HOLD_COVER = 1300, HOLD = 1400, STOPS = 3;
@@ -74,7 +78,7 @@ for (const [scene, lang, file] of jobs) {
   frames = [];
   await send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
   await sleep(HOLD_COVER);
-  for (const k of firsts.slice(0, STOPS)) { await js(`deck.go(${k})`); await arrive(); await sleep(HOLD); }
+  for (const k of PICK[scene] || firsts.slice(0, STOPS)) { await js(`deck.go(${k})`); await arrive(); await sleep(HOLD); }
   await send('Page.stopScreencast');
   const got = frames; frames = null;
   if (got.length < 10) die(`${scene}/${lang}: only ${got.length} frames`);
