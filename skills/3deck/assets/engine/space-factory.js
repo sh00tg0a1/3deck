@@ -78,9 +78,9 @@
     for (tx = x0; tx < x1; tx += 1.5) x.box('metal', '#1b1d20', 0.05, wh + 0.06, 0.04, tx, wy, ZB + 0.02, 0, 0.002);
     x.box('metal', '#1b1d20', x1 - x0, 0.05, 0.05, (x0 + x1) / 2, wy - wh / 2, ZB + 0.025, 0, 0.002);
     x.box('metal', '#1b1d20', x1 - x0, 0.05, 0.05, (x0 + x1) / 2, wy + wh / 2, ZB + 0.025, 0, 0.002);
-    // a darker dado band along the foot of the back wall, broken by doors: paint, 3 mm proud, so a board or a poster hung
-    // over it (its back 4 mm out) stays in front of it
-    runs(x, x0, x1).forEach(function (r) { x.box('paint', '#3e444b', r[1] - r[0], 1.2, 0.003, (r[0] + r[1]) / 2, 0.6, ZB + 0.0015, 0, 0); });
+    // a darker dado band along the foot of the back wall, broken by doors: paint, 2 mm proud, so the wall's panel joints (3 mm)
+    // run on over it and a board or a poster hung over it (its back 4 mm out) stays in front of it
+    runs(x, x0, x1).forEach(function (r) { x.box('paint', '#3e444b', r[1] - r[0], 1.2, 0.002, (r[0] + r[1]) / 2, 0.6, ZB + 0.001, 0, 0); });
     // the walkway: two yellow lines along the front of the stations
     var deep = info.stations.reduce(function (m, s) { return Math.max(m, s.depth); }, 0);
     var zw = Math.min(ZB + deep + 0.35, ZF - 2.4);

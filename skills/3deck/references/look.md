@@ -32,7 +32,7 @@
 ### Engineering glow (default for technical and business talks)
 
 - A near-black background (around `#04060A`), and fog of the same colour.
-- Thin, bright lines with additive halos beside them. Use `api.glow`, not post-process bloom.
+- Thin, bright lines with additive halos beside them. Use `api.glow`; the stage adds a soft bloom on a dark background by itself (scene-contract.md), so write no post-process of your own.
 - One key colour and one secondary (e.g. cyan `#4FD8FF` and teal `#3BE0A0`). Secondary lines are a muted grey-blue.
 - Structures as wireframes and translucent faces rather than solid materials.
 

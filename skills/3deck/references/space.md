@@ -74,7 +74,7 @@ Some items belong indoors and some outdoors; `build.mjs` stops on a mismatch and
 | `plant` | side | no | `name` | |
 | `table` | front | no | `name`, `.people` (if anyone sits), `.<prop>` for each prop | `seats` 4–12 (8); `people` (3); `props`: any of `laptop`, `pad`, `cup`, `phone`, `papers` (default `laptop`, `pad`, `cup`) |
 | `person` | front | no | `name` | `pose`: `stand`/`point` (points at the station's first wall item) |
-| `floor` | front | yes (words on the floor) | `name` | `w` (metres, default 3.2), `d` (default 0.6 × `w`). Indoors and on paving: a dark inlay edged with a thin line of light; on a lawn the words are painted on the grass over a soft dark patch, so light letters stay legible. Fits every room |
+| `floor` | front | yes (words on the floor) | `name` | `w` (metres, default 3.2), `d` (default 0.6 × `w`). Indoors and on paving: a dark inlay edged with a thin line of light; on a lawn the words sit on a slate slab set into the grass, so light letters stay legible. Fits every room |
 
 Those are indoor items, except `poster`, `plant`, `person` and `floor`, which go anywhere. Outdoors:
 
@@ -178,6 +178,6 @@ Show the user the result as a table (station, items, what each page sits on) bef
 
 - One place, one back wall or edge. A talk that moves between places (outside to inside, street to office) needs a ready-made scene or a new one.
 - No custom furniture beyond a `thing`. A piece of equipment that is missing is a `thing` (`compose.md`); anything it cannot describe (a place that moves, a crowd, a vehicle on the move) needs a scene (`scene-contract.md`), where the kit elements can be placed by hand, the factory ones included (`conveyor`, `machine`, `robot`, `rack`, `pallet`, `forklift`, `truck`, `workbench`, `bin`, `cart`).
-- `office` has pale walls in any light, and `day` brightens every room and every outdoor place. Pages on carriers are fine there (the ink follows the carrier), and the engine lays a shade under the cover's and the end's words and under a callout page's bare title, as deep as the picture behind them needs (verify `contrast` measures it). A content page that floats with bare white text needs a glass panel behind it (`look.md`). Pick the place by the content first; the light can follow the mood.
+- `office` has pale walls in any light, and `day` brightens every room and every outdoor place. Pages on carriers are fine there (the ink follows the carrier), and the engine lays a graded band under the cover's and the end's words and a glass plate (in the callouts' manner) under a callout page's bare title, as deep as the picture behind them needs (verify `contrast` measures it). A content page that floats with bare white text needs a glass panel behind it (`look.md`). Pick the place by the content first; the light can follow the mood.
 - A failing check on a space (`path`, `depth`, `carrier`) points at the engine, not at your description: the engine places everything and moves the camera. Keep the items that fit the content; do not swap a board for a screen to quiet a check. Report the check and the slide to the user.
 - A `presenter` stands at the left of the board. On a page with many words the camera comes close and may cut the person off: give presenters to boards whose pages are short.

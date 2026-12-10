@@ -203,11 +203,15 @@ Every part has a `role`: `body`, `frame`, `glass`, `emit`, `dark` or `accent`. `
 
 | Style | Look |
 | --- | --- |
-| `glow` | the engineering look: translucent faces, thin edge lines in `look.accent` / `look.dim` / `look.accent2`, additive halos. Part colour hints are ignored except for emissive parts |
-| `real` | matte standard lit materials; colours as written (converted to linear when the output is sRGB) |
-| `toon` | `MeshToonMaterial` with a 4-step ramp, and a screen-space outline hull per element. Scenes with their own toon pipeline use `kit.parts` instead |
+| `glow` | the engineering look: translucent faces, thin edge lines in `look.accent` / `look.dim` / `look.accent2`, additive halos. Part colour hints are ignored except for emissive parts. On a dark background the stage adds bloom (see below) |
+| `real` | standard lit materials; colours as written (converted to linear when the output is sRGB). Each role has its own finish in one draw call: `body` satin paint, `frame` brushed metal, `dark` rubber and powder coat, `accent` gloss, `glass` clear, textured faces a glass cover. A studio light probe drawn once (`kit.env()`) gives reflections only: the scene's own lights still set how bright things are. Box parts get rounded edges at their real size (up to 2 cm) |
+| `toon` | `MeshToonMaterial` with a 4-step ramp, and a screen-space outline hull per element; box parts get the same rounded edges. Scenes with their own toon pipeline use `kit.parts` instead |
 
-People in glow style are wireframe silhouettes. In toon style the colours are flat bands with outlines; in real style they are matte.
+People in glow style are wireframe silhouettes. In toon style the colours are flat bands with outlines; in real style they are satin.
+
+**Standing on the ground.** `group.userData.feet` lists the footprint `[x0, z0, x1, z1, height]` of every part that reaches the element's own y = 0. `kit.contact(list)` turns footprints in world metres (`[{ x, z, w, d, h, yaw }]`) into one mesh of contact shadows: dark where a thing meets the ground and eased out over a border that grows with it (a few cm under a chair leg, a hand's width round a cabinet). The `space` scene does this for every part and element on its floor; a scene of your own can do the same after placing its elements. `kit.probe(material)` puts the light probe on a standard material of your own.
+
+**Bloom.** `api.bloom = { strength: 0.5, threshold: 0.55 }` adds a soft halo round bright, coloured pixels (accent lines, lamps), less round white and grey ones. It is on by default for the glow style on a dark background, and, weaker (`{ strength: 0.3, threshold: 0.7 }`), in a `space` room at night or dusk; set it to an object to turn it on elsewhere, or to `null` to turn it off. The picture itself is drawn as before and the halo is added over it, so nothing else changes. WebGL 2 only.
 
 ### Lighting logic (the same for every light)
 
@@ -255,7 +259,7 @@ if (api.surface) api.surface('painting', mesh, { w: 3.8, h: 2.8, kind: 'frame', 
 | `tone` | Optional, `'light'` or `'dark'`: the colour of the face, which decides the ink. Without it the engine reads the face: it casts a ray at the surface and takes the colour of what it hits (texture, vertex colour or material), and falls back to the kind. Give `tone` when the face is a shader or the ray cannot hit it |
 | `reveal(t)` | Optional. The surface's own animation, `t` from 0 (closed) to 1 (shown). The engine drives it by travel progress: it opens over the last two thirds of the move onto the slide and closes over the first part of the move off it. The content appears once `t` is high, so a cover that has not opened hides nothing |
 | `offset` | Optional `[dx, dy, dz]` in world units: nudges the look-at point of the engine's own shot (the surface stays where it is; the content stays on it) |
-| `shade` | Optional `true`: the words are painted straight on a mid-tone ground (a lawn), and the engine lays a soft dark patch under them so light letters stay legible (`verify contrast`). The space's `floor` on a lawn sets it |
+| `shade` | Optional `true`: the words are painted straight on a mid-tone ground (a lawn), and the engine sets them on a slate slab with a hairline edge so light letters stay legible (`verify contrast`). The space's `floor` on a lawn sets it |
 | `shot` | Optional `{ fill, yaw, pitch, eye, fx }`, each optional: how the engine shoots this surface. `fill` is the share of the frame it fills (default 0.5), `yaw` the angle off its face in degrees (default: the engine tries ±12, ±6 and 0), `pitch` degrees added to the face's own (default 3), `eye` a camera height in world units instead of `pitch` (for a billboard you look up at), `fx` where its centre sits across the screen |
 
 Two surfaces named `<name>.L` and `<name>.R` (the kit's book does this) also make `<name>` available as the whole spread, in the plane of the right page.

@@ -202,14 +202,32 @@
     });
     shadeAt = -1;
   };
-  // a = 0: the default soft shade. a > 0: a deeper, flatter one (a held out to 70% of the radius, every word inside it).
+  // a = 0: the default soft shade. a > 0: a deeper one, a at every word.
+  // A graded band, not a blob: it runs out of the nearest screen edge (top for a title, the side for a cover), stays flat
+  // behind the words and fades with an eased curve, so on a bright room it reads as a grade on the picture, not a smudge.
+  var FADE = [1, .96, .86, .7, .52, .34, .19, .08, .02, 0];
+  var ramp = function (rgb, a, p0, p1, flip) {   // eased stops from a (at p0 px) to 0 (at p1 px)
+    return FADE.map(function (f, i) { var k = flip ? FADE.length - 1 - i : i; return 'rgba(' + rgb + ',' + (a * FADE[k]).toFixed(3) + ') ' + (p0 + (p1 - p0) * (flip ? i : k) / 9).toFixed(1) + 'px'; });
+  };
   var paint = function (d, a) {
-    var b = d._box, x0 = b[0], y0 = b[1], w = b[2], h = b[3];
-    if (!a && d._kind === 'title') { d.style.cssText = 'display:none'; return; }
-    var px = a ? 0.5 * w + 90 : 0.3 * w + 90, py = a ? 0.6 * h + 90 : 0.6 * h + 70;
-    var g = a ? 'rgba(3,6,10,' + a.toFixed(2) + '),rgba(3,6,10,' + a.toFixed(2) + ') 70%,rgba(3,6,10,0)' : 'rgba(3,6,10,.55),rgba(3,6,10,.38) 55%,rgba(3,6,10,0)';
-    d.style.cssText = 'position:absolute;z-index:-1;pointer-events:none;left:' + (x0 - px) + 'px;top:' + (y0 - py) + 'px;width:' + (w + 2 * px) +
-      'px;height:' + (h + 2 * py) + 'px;background:radial-gradient(closest-side,' + g + ')';
+    var b = d._box, x0 = b[0], y0 = b[1], w = b[2], h = b[3], x1 = x0 + w, y1 = y0 + h;
+    if (d._kind === 'title') {   // a bare title beside callouts: a glass plate in the callouts' own manner, sized to the words
+      d.style.cssText = !a ? 'display:none' : 'position:absolute;z-index:-1;pointer-events:none;left:' + (x0 - 24).toFixed(1) + 'px;top:' + (y0 - 14).toFixed(1) +
+        'px;width:' + (w + 48).toFixed(1) + 'px;height:' + (h + 28).toFixed(1) + 'px;border-radius:12px;background:rgba(6,10,16,' + Math.max(0.5, a).toFixed(3) +
+        ');border:1px solid rgba(255,255,255,.08);box-shadow:0 10px 30px rgba(0,0,0,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)';
+      return;
+    }
+    a = a || 0.5;
+    var F = Math.max(90, Math.min(220, 0.9 * h + 60)), top = y0 < 170 ? 0 : y0 - F, bot = 720 - y1 < 170 ? 720 : y1 + F, H = bot - top;
+    var v = (top ? ramp('3,6,10', a, 0, y0 - top, true) : ['rgba(3,6,10,' + a.toFixed(3) + ') 0px'])
+      .concat(bot < 720 ? ramp('3,6,10', a, y1 - top, H) : ['rgba(3,6,10,' + a.toFixed(3) + ') ' + H + 'px']);
+    var G = Math.max(240, Math.min(520, 0.6 * w)), cx = x0 + w / 2, L, R, m;
+    if (cx < 560 && x0 < 300) { L = 0; R = x1 + 60 + G; m = ['#000 0px'].concat(ramp('0,0,0', 1, x1 + 60, R)); }
+    else if (cx > 720 && x1 > 980) { L = x0 - 60 - G; R = 1280; m = ramp('0,0,0', 1, 0, G, true).concat(['#000 ' + (R - L) + 'px']); }
+    else { L = x0 - 60 - G; R = x1 + 60 + G; m = ramp('0,0,0', 1, 0, G, true).concat(ramp('0,0,0', 1, R - L - G, R - L)); }
+    m = 'linear-gradient(to right,' + m.join(',') + ')';
+    d.style.cssText = 'position:absolute;z-index:-1;pointer-events:none;left:' + L.toFixed(1) + 'px;top:' + top.toFixed(1) + 'px;width:' + (R - L).toFixed(1) +
+      'px;height:' + H.toFixed(1) + 'px;background:linear-gradient(to bottom,' + v.join(',') + ');-webkit-mask-image:' + m + ';mask-image:' + m;
   };
   // Once the camera has arrived on such a slide (and any entrance has finished), shadeFit reads the picture behind
   // each line of its bare words and deepens the shade until the dimmest line reaches SHADE_CR against it. The usual case is a bright
@@ -225,7 +243,7 @@
     var b = boxOf(sl, d._kind); if (!b) return;
     d._box = b;     // measured again: an entrance (a leaning crawl) moved the words while shadeAll first measured them
     if (api.beforeRender) for (var j = 0; j < api.beforeRender.length; j++) api.beforeRender[j](renderer, scene, cam);
-    renderer.render(scene, cam); opaque();   // read in the same task as the render: no preserveDrawingBuffer needed
+    present(); opaque();   // read in the same task as the render: no preserveDrawingBuffer needed
     var gl = renderer.getContext(), cr = canvas.getBoundingClientRect(), BW = gl.drawingBufferWidth, BH = gl.drawingBufferHeight;
     var sx = BW / (cr.width || 1), sy = BH / (cr.height || 1), need = 0, r = document.createRange(), ws = wordsOf(sl, d._kind);
     for (var wi = 0; wi < ws.length; wi++) {
@@ -602,10 +620,58 @@
     if (api.onFrame) for (var f = 0; f < api.onFrame.length; f++) if (api.onFrame[f](dt, cur, !!job, prog)) anim = true;
     if (moving || anim || dirty) {
       if (api.beforeRender) for (var r = 0; r < api.beforeRender.length; r++) api.beforeRender[r](renderer, scene, cam);
-      renderer.render(scene, cam); opaque(); dirty = false;
+      present(); opaque(); dirty = false;
     }
     if (job) shadeAt = -1;
     else if (shadeAt !== deck.index()) { shadeAt = deck.index(); shadeArrive(shadeAt); }
+  };
+  // --- bloom: in the glow style on a dark background (or when a scene sets api.bloom = { strength, threshold }) bright coloured lines and lights
+  // bleed a soft halo, as they do to the eye in the dark. The scene is drawn to the screen as always; a copy of that picture
+  // is blurred down a chain of half-size targets and back up (dual filter), and only the halo is added on top, so nothing
+  // else in the picture changes. api.bloom = null turns it off. WebGL 2 only.
+  var BL = null, V0 = new THREE.Vector2(), QS = new THREE.Scene(), QC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), QM = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  QM.frustumCulled = false; QS.add(QM);
+  var fx = function (body, o) {
+    return new THREE.ShaderMaterial(Object.assign({ uniforms: { t: { value: null }, h: { value: new THREE.Vector2() }, th: { value: 0.5 }, k: { value: 0.45 } },
+      depthTest: false, depthWrite: false, toneMapped: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D t; uniform vec2 h; uniform float th, k; varying vec2 vUv; vec3 s(vec2 d){ return texture2D(t, vUv + d * h).rgb; }\n' + body }, o));
+  };
+  var bloomOf = function () {
+    var c = scene.background && scene.background.isColor ? scene.background : BG;
+    var b = api.bloom === undefined ? (api.kit && api.kit.style === 'glow' && c.r + c.g + c.b < 0.3 ? {} : null) : api.bloom;
+    return b && renderer.capabilities.isWebGL2 ? b : null;
+  };
+  var present = function () {
+    renderer.render(scene, cam);
+    var b = bloomOf(), i;
+    if (!b) return;
+    var w = renderer.domElement.width, h = renderer.domElement.height, N = 4, X = '(s(vec2(-1.)) + s(vec2(1.)) + s(vec2(-1., 1.)) + s(vec2(1., -1.)))';
+    if (!BL) BL = { m: {
+      // what glows is bright and coloured: an accent line or a lamp, more than a white figure or a grey moon in sunlight
+      hi: fx('void main(){ vec3 c = ' + X + ' * 0.25; float m = max(c.r, max(c.g, c.b)), n = min(c.r, min(c.g, c.b));' +
+        ' gl_FragColor = vec4(c * smoothstep(th, th + 0.3, m) * (0.1 + 0.9 * (m - n) / max(m, 1e-4)), 1.0); }'),
+      dn: fx('void main(){ gl_FragColor = vec4((s(vec2(0.)) * 4.0 + ' + X + ') / 8.0, 1.0); }'),
+      up: fx('void main(){ gl_FragColor = vec4((s(vec2(-2., 0.)) + s(vec2(2., 0.)) + s(vec2(0., -2.)) + s(vec2(0., 2.)) + 2.0 * ' + X + ') / 12.0, 1.0); }',
+        { transparent: true, blending: THREE.AdditiveBlending }),
+      out: fx('void main(){ gl_FragColor = vec4(k * texture2D(t, vUv).rgb, 1.0); }', { transparent: true, blending: THREE.AdditiveBlending })
+    } };
+    if (BL.w !== w || BL.h !== h) {
+      (BL.all || []).forEach(function (t) { t.dispose(); });
+      BL.w = w; BL.h = h; BL.mip = [];
+      for (i = 0; i < N; i++) BL.mip.push(new THREE.WebGLRenderTarget(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1)), { type: THREE.HalfFloatType }));
+      BL.all = [BL.fb = new THREE.FramebufferTexture(w, h, THREE.RGBAFormat)].concat(BL.mip);
+    }
+    var M = BL.m, run = function (m, tex, tw, th, dst) { m.uniforms.t.value = tex; m.uniforms.h.value.set(0.5 / tw, 0.5 / th); QM.material = m; renderer.setRenderTarget(dst); renderer.render(QS, QC); };
+    renderer.copyFramebufferToTexture(V0, BL.fb);
+    M.hi.uniforms.th.value = b.threshold == null ? 0.55 : b.threshold;
+    run(M.hi, BL.fb, w, h, BL.mip[0]);
+    for (i = 1; i < N; i++) run(M.dn, BL.mip[i - 1].texture, BL.mip[i - 1].width, BL.mip[i - 1].height, BL.mip[i]);
+    var ac = renderer.autoClear; renderer.autoClear = false;
+    for (i = N - 2; i >= 0; i--) run(M.up, BL.mip[i + 1].texture, BL.mip[i + 1].width, BL.mip[i + 1].height, BL.mip[i]);
+    M.out.uniforms.k.value = b.strength == null ? 0.5 : b.strength;
+    run(M.out, BL.mip[0].texture, BL.mip[0].width, BL.mip[0].height, null);
+    renderer.autoClear = ac;
   };
   // The context has alpha only so the occlusion pass (anchor.js) can leave holes; the picture itself is opaque everywhere.
   var CC = new THREE.Color();

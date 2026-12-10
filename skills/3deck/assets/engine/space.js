@@ -53,6 +53,10 @@ window.D3SCENE = function (THREE, api) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = F.exposure * (MOOD === 'day' ? 1.1 : 1);
+  kit.envLevel = { day: 1, dusk: 0.75, night: 0.55 }[MOOD];
+  // after dark the lamps, the cove lines and the screens bleed a faint halo, as they do to the eye (stage.js bloom); kept
+  // weaker than the glow style's, so a room reads as lit, not as neon
+  if (api.bloom === undefined && MOOD !== 'day') api.bloom = { strength: 0.3, threshold: 0.7 };
   // outdoors the sky sets the background and the fog: the horizon colour of the light
   var HORIZON = { day: '#c9d6e2', dusk: '#c89878', night: '#1a2236' };
   var bg = new THREE.Color(OUT ? HORIZON[MOOD] : L.bg || '#0b0c0e');
@@ -134,9 +138,12 @@ window.D3SCENE = function (THREE, api) {
 
   var texGrass = canvasTex(512, 512, function (g, w, h) {
     g.fillStyle = '#9aa77e'; g.fillRect(0, 0, w, h);
-    for (var i = 0; i < 30; i++) { var x = R() * w, y = R() * h, r = rr(40, 140), gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, R() < 0.5 ? 'rgba(60,70,30,.12)' : 'rgba(255,250,200,.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }  // lint: opaque
-    for (i = 0; i < 9000; i++) { g.strokeStyle = 'rgba(' + (R() < 0.5 ? '40,60,20' : '230,240,200') + ',' + rr(0.05, 0.2).toFixed(3) + ')'; g.lineWidth = 1; var x0 = R() * w, y0 = R() * h; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + rr(-2, 2), y0 - rr(3, 8)); g.stroke(); }
+    // a lawn repeats every few metres: a patch or a blade that runs off one edge comes back in at the other, so no seam shows
+    var wrap = function (x, y, r, f) { [-w, 0, w].forEach(function (ox) { [-h, 0, h].forEach(function (oy) { if (x + ox + r > 0 && x + ox - r < w && y + oy + r > 0 && y + oy - r < h) f(x + ox, y + oy); }); }); };
+    for (var i = 0; i < 30; i++) { var x = R() * w, y = R() * h, r = rr(40, 140), c0 = R() < 0.5 ? 'rgba(60,70,30,.12)' : 'rgba(255,250,200,.08)';
+      wrap(x, y, r, function (x, y) { var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c0); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }); }  // lint: opaque
+    for (i = 0; i < 9000; i++) { g.strokeStyle = 'rgba(' + (R() < 0.5 ? '40,60,20' : '230,240,200') + ',' + rr(0.05, 0.2).toFixed(3) + ')'; g.lineWidth = 1; var x0 = R() * w, y0 = R() * h, dx = rr(-2, 2), dy = rr(3, 8);
+      wrap(x0, y0, 9, function (x, y) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y - dy); g.stroke(); }); }
   });
   var texGravel = canvasTex(512, 512, function (g, w, h) {
     g.fillStyle = '#c8c2b6'; g.fillRect(0, 0, w, h);
@@ -168,7 +175,7 @@ window.D3SCENE = function (THREE, api) {
   });
 
   // ---------- materials ----------
-  var mk = function (opt) { var o = { vertexColors: true, roughness: 0.7, metalness: 0 }; for (var k in opt) o[k] = opt[k]; return new THREE.MeshStandardMaterial(o); };
+  var mk = function (opt) { var o = { vertexColors: true, roughness: 0.7, metalness: 0 }; for (var k in opt) o[k] = opt[k]; return kit.probe(new THREE.MeshStandardMaterial(o), 0.7); };
   var floorTex = F.floorTex === 'planks' ? texPlanks : texConcrete;
   var MAT = {
     wood: { m: mk({ map: texWood, roughness: 0.5 }), tile: 1.1, cast: true },
@@ -203,10 +210,17 @@ window.D3SCENE = function (THREE, api) {
   var wp = function (x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(FM); };
   var cc = function (hex) { return new THREE.Color(hex).convertSRGBToLinear(); };
   var cache = {};
+  // hard goods (a small radius): a crisp face with one rounded step at the edge that catches the light (kit.chamfer);
+  // soft goods (cushions, 2 cm and up): the whole face rounds over, like a pillow
   var rbox = function (w, h, d, r) {
+    if (r < 0.02) {
+      r = Math.max(0, Math.min(r, w / 2 * 0.6, h / 2 * 0.6, d / 2 * 0.6));
+      if (r < 0.0015) { var bk = 'b' + w.toFixed(3) + h.toFixed(3) + d.toFixed(3); return cache[bk] || (cache[bk] = new THREE.BoxGeometry(w, h, d)); }
+      return kit.chamfer(w, h, d, r);
+    }
     var key = 'b' + w.toFixed(3) + h.toFixed(3) + d.toFixed(3) + r;
     if (cache[key]) return cache[key];
-    r = Math.max(0, Math.min(r, w / 2 * 0.98, h / 2 * 0.98, d / 2 * 0.98));
+    r = Math.min(r, w / 2 * 0.98, h / 2 * 0.98, d / 2 * 0.98);
     var g = new THREE.BoxGeometry(w, h, d, 2, 2, 2), p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(), inn = new THREE.Vector3();
     var hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r;
     for (var i = 0; i < p.count; i++) {
@@ -224,6 +238,19 @@ window.D3SCENE = function (THREE, api) {
     var m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), tmpQ, new THREE.Vector3(sx == null ? 1 : sx, sy == null ? 1 : sy, sz == null ? 1 : sz));
     m.premultiply(FM);
     parts[mat].push({ g: geo, m: m, c: cc(color) });
+    foot(mat, geo, m);
+  };
+  // contact shadows (kit.contact): every part that stands on the ground, the room's own furniture and kit elements alike
+  var CONTACT = [], NOFOOT = { floor: 1, grass: 1, gravel: 1, paving: 1, soil: 1, glow: 1, glass: 1, ceil: 1 }, _cb = new THREE.Box3();
+  var foot = function (mat, geo, m) {
+    if (NOFOOT[mat]) return;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    var bb = geo.boundingBox, e = m.elements; _cb.copy(bb).applyMatrix4(m);
+    var h = _cb.max.y - _cb.min.y; if (_cb.min.y > 0.03 || _cb.min.y < -0.05 || h < 0.06) return;
+    if (Math.abs(e[1]) + Math.abs(e[9]) < 1e-3) {   // turned about y only: the footprint is the part's own rectangle
+      var sx = Math.hypot(e[0], e[2]), sz = Math.hypot(e[8], e[10]), c = bb.getCenter(tmpP).applyMatrix4(m);
+      CONTACT.push({ x: c.x, z: c.z, w: (bb.max.x - bb.min.x) * sx, d: (bb.max.z - bb.min.z) * sz, h: h, yaw: Math.atan2(-e[2], e[0]) });
+    } else CONTACT.push({ x: (_cb.min.x + _cb.max.x) / 2, z: (_cb.min.z + _cb.max.z) / 2, w: _cb.max.x - _cb.min.x, d: _cb.max.z - _cb.min.z, h: h });
   };
   var box = function (mat, color, w, h, d, x, y, z, ry, r, rx, rz) { put(mat, rbox(w, h, d, r == null ? 0.006 : r), color, x, y, z, rx, ry, rz); };
   var onto = function (mat, color, w, h, d, x, y0, z, ry, r) { box(mat, color, w, h, d, x, y0 + h / 2, z, ry, r); };
@@ -273,11 +300,18 @@ window.D3SCENE = function (THREE, api) {
   };
 
   // ---------- kit elements, points and surfaces ----------
-  var CAST = { person: 1, lamp: 1, book: 1, screen: 1, board: 1, tree: 1, bench: 1, sign: 1 };
+  var FLAT = { frame: 1, sticky: 1, window: 1 };   // hung flat on a wall: no shadow of their own
   var place = function (name, opts, x, y, z, yaw) {
     var g = kit.build(name, Object.assign({ light: false }, opts));
     g.position.copy(wp(x, y, z)); g.rotation.y = (yaw || 0) * PI / 180 + FY;
-    g.traverse(function (m) { if (m.isMesh && !m.material.transparent) { m.receiveShadow = true; m.castShadow = !!CAST[name]; } });
+    g.traverse(function (m) { if (m.isMesh && !m.material.transparent) { m.receiveShadow = true; m.castShadow = !FLAT[name]; } });
+    if (g.position.y < 0.05 && !FLAT[name]) {
+      var cy = Math.cos(g.rotation.y), sy = Math.sin(g.rotation.y);
+      (g.userData.feet || []).forEach(function (f) {
+        var lx = (f[0] + f[2]) / 2, lz = (f[1] + f[3]) / 2;
+        CONTACT.push({ x: g.position.x + lx * cy + lz * sy, z: g.position.z - lx * sy + lz * cy, w: f[2] - f[0], d: f[3] - f[1], h: f[4], yaw: g.rotation.y });
+      });
+    }
     S.add(g); return g;
   };
   var pt = function (name, x, y, z, r) { if (api.point) api.point(name, wp(x, y, z), { r: r || 0.4 }); };
@@ -1243,6 +1277,8 @@ window.D3SCENE = function (THREE, api) {
   pool = [0, 1, 2].map(function () { var l = new THREE.PointLight(0xffb870, 0, 8, 1.6); S.add(l); return l; });
   BOUND = { x0: X_MIN + 0.6, x1: X_MAX - 0.6, y0: 0.5, y1: H - 0.35, z1: ZF - 0.4 };
   }
+
+  if (CONTACT.length) S.add(kit.contact(CONTACT));
 
   // ---------- views ----------
   var fit = function (s) {

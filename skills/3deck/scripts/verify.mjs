@@ -438,6 +438,8 @@ async function clearCheck(meta) {
 // 3x3 neighbourhood) or its colour stands off the frame's most common colour (the background, the sky, a bare floor). Connected
 // patches of such cells that are big enough to be a thing (not a star or a speck) are kept, and the height they span together is
 // how tall the scene stands in the frame. A line of small objects far off, or a horizon with nothing near, stays a thin strip.
+// Words printed on the floor or the ground are paint on it, a thing in the place like a board or a screen: the face they lie on
+// counts as scene, though the shot hides the words and the bare ground under them looks empty.
 async function frameCheck(meta) {
   const t0 = Date.now(), W = 160, H = 90, n = W * H, bad = [], rows = [];
   await js(HELP); await js('__v.noAnim(true)');
@@ -448,6 +450,8 @@ async function frameCheck(meta) {
     const rgb = await gridOf(W, H);
     await js('__v.hide(false)');
     const lum = lumOf(rgb);
+    const marks = await js(`(window.__3deckAnchor && __3deckAnchor.items ? __3deckAnchor.items() : []).filter(i => i.k === ${k} && i.info && i.info.alpha > 0.5 && i.info.face && !i.info.behind && /d3-skin-floor/.test(i.el.className))
+      .map(i => { const q = i.info.face, xs = [q[0], q[2], q[4], q[6]], ys = [q[1], q[3], q[5], q[7]]; return [Math.min(...xs) / innerWidth, Math.min(...ys) / innerHeight, Math.max(...xs) / innerWidth, Math.max(...ys) / innerHeight]; })`) || [];
     // the most common colour: 8 levels a channel, the fullest bin's mean
     const bins = new Map(); for (let i = 0; i < n; i++) { const key = (rgb[3 * i] >> 5) * 64 + (rgb[3 * i + 1] >> 5) * 8 + (rgb[3 * i + 2] >> 5); const b = bins.get(key) || [0, 0, 0, 0]; b[0]++; b[1] += rgb[3 * i]; b[2] += rgb[3 * i + 1]; b[3] += rgb[3 * i + 2]; bins.set(key, b); }
     let top = [0]; for (const b of bins.values()) if (b[0] > top[0]) top = b;
@@ -455,7 +459,8 @@ async function frameCheck(meta) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x; let lo = 1e9, hi = -1e9;
       for (let j = -1; j <= 1; j++) for (let ii = -1; ii <= 1; ii++) { const xx = x + ii, yy = y + j; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const v = lum[yy * W + xx]; lo = Math.min(lo, v); hi = Math.max(hi, v); }
-      filled[i] = hi - lo > T.frameDetail || Math.hypot(rgb[3 * i] - mode[0], rgb[3 * i + 1] - mode[1], rgb[3 * i + 2] - mode[2]) > T.frameOff;
+      filled[i] = hi - lo > T.frameDetail || Math.hypot(rgb[3 * i] - mode[0], rgb[3 * i + 1] - mode[1], rgb[3 * i + 2] - mode[2]) > T.frameOff
+        || marks.some(m => (x + 0.5) / W >= m[0] && (x + 0.5) / W <= m[2] && (y + 0.5) / H >= m[1] && (y + 0.5) / H <= m[3]);
     }
     let y0 = H, y1 = -1; const seen = new Uint8Array(n);
     for (let i = 0; i < n; i++) { if (!filled[i] || seen[i]) continue; const st = [i], got = []; seen[i] = 1;

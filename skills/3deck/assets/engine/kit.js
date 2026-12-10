@@ -220,11 +220,47 @@ window.D3KIT = function (THREE, api) {
     } else if (style === 'toon') {
       m = new THREE.MeshToonMaterial(Object.assign(base, { gradientMap: toonRamp() }, cls === 'glass' && !map ? { transparent: true, opacity: 0.55, depthWrite: false } : {}));   // a glass face with a texture (solar cells) is opaque
     } else {
-      m = new THREE.MeshStandardMaterial(Object.assign(base, cls === 'glass' && !map
-        ? { roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false }
-        : map ? { roughness: 0.3, metalness: 0.2 } : { roughness: 0.72, metalness: 0.12 }));
+      m = new THREE.MeshStandardMaterial(Object.assign(base, { envMap: kit.env(), envMapIntensity: kit.envLevel }, cls === 'glass' && !map ? { transparent: true, opacity: 0.42, depthWrite: false } : {}));
+      m.onBeforeCompile = pbr; m.customProgramCacheKey = function () { return 'd3rm'; };
     }
     return (MC[key] = m);
+  };
+  // real style. Each part's roughness and metalness ride in a vertex attribute (rm, from its role), so a whole element
+  // stays one draw call. The light probe gives reflections only, no diffuse light: the scene's own lights set how bright
+  // things are, and a probe that also lit them would flatten every scene the same way.
+  var RM = { body: [0.4, 0.05], frame: [0.3, 0.7], dark: [0.55, 0.15], accent: [0.35, 0.1], glass: [0.06, 0], emit: [1, 0], map: [0.28, 0] };
+  var irr = function (s) {
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometry.normal );', ''));
+  };
+  var pbr = function (s) {
+    irr(s);
+    s.vertexShader = 'attribute vec2 rm;\nvarying vec2 vRM;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvRM = rm;');
+    s.fragmentShader = 'varying vec2 vRM;\n' + s.fragmentShader
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;');
+  };
+  // the same probe on any standard material of the scene's own (space.js: floors, walls, furniture)
+  kit.probe = function (m, k) {
+    m.envMap = kit.env(); m.envMapIntensity = kit.envLevel * (k == null ? 1 : k); m.onBeforeCompile = irr; m.customProgramCacheKey = function () { return 'd3irr'; };
+    return m;
+  };
+  // a studio light probe drawn once: a dim room, a broad soft panel overhead, two tall strips at the sides and a low
+  // warm bounce, so paint, metal, glass and screens catch clean highlights in every scene
+  var ENV = null;
+  kit.envLevel = 1;
+  kit.env = function () {
+    if (ENV) return ENV;
+    var s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 24, 12), c = [], p = g.attributes.position;
+    for (var i = 0; i < p.count; i++) { var y = p.getY(i) / 10, v = y > 0 ? 0.22 + 0.2 * y : 0.22 + 0.16 * y; c.push(v, v, v * 1.04); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    var panel = function (w, h, x, y, z, k, col) {
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new Col(col || '#ffffff').multiplyScalar(k), side: THREE.DoubleSide }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
+    };
+    panel(9, 6, 0, 8.5, 1, 4.5); panel(2, 9, -8.5, 2, 2, 2.6); panel(2, 9, 8.5, 2.5, -1, 2.2); panel(12, 2.5, 0, -3, -8.5, 0.6, '#ffe2c0');
+    var pm = new THREE.PMREMGenerator(api.renderer);
+    ENV = pm.fromScene(s, 0.02).texture; pm.dispose();
+    return ENV;
   };
   var edgeMat = null;
   var lineMaterial = function () {
@@ -259,9 +295,9 @@ window.D3KIT = function (THREE, api) {
   var mergeGeo = function (list, withUV) {
     var count = 0;
     list.forEach(function (p) { var g = p.geometry; count += g.index ? g.index.count : g.attributes.position.count; });
-    var pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), uv = new Float32Array(count * 2), col = new Float32Array(count * 3), o = 0;
+    var pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), uv = new Float32Array(count * 2), col = new Float32Array(count * 3), rm = new Float32Array(count * 2), o = 0;
     list.forEach(function (p) {
-      var g = p.geometry, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, ix = g.index;
+      var g = p.geometry, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, ix = g.index, r = p.rm || RM.body;
       var n = ix ? ix.count : pa.count; _m3.getNormalMatrix(p.matrix);
       for (var k = 0; k < n; k++, o++) {
         var i = ix ? ix.getX(k) : k;
@@ -270,12 +306,52 @@ window.D3KIT = function (THREE, api) {
         nor[o * 3] = _n.x; nor[o * 3 + 1] = _n.y; nor[o * 3 + 2] = _n.z;
         if (ua) { uv[o * 2] = ua.getX(i); uv[o * 2 + 1] = ua.getY(i); }
         col[o * 3] = p.rgb.r; col[o * 3 + 1] = p.rgb.g; col[o * 3 + 2] = p.rgb.b;
+        rm[o * 2] = r[0]; rm[o * 2 + 1] = r[1];
       }
     });
     var bg = new THREE.BufferGeometry();
     bg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); bg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); bg.setAttribute('color', new THREE.BufferAttribute(col, 3)); bg.setAttribute('rm', new THREE.BufferAttribute(rm, 2));
     return bg;
+  };
+  // A box with rounded edges (one bevel step, smooth normals) at its real size: the edges catch the light the way a made
+  // thing's do, where a sharp box reads as a toy block. Indexed, so space.js can share it.
+  var CH = {};
+  var chamfer = kit.chamfer = function (w, h, d, r) {
+    var key = [w, h, d, r].map(function (v) { return Math.round(v * 4000); }).join();
+    if (CH[key]) return CH[key];
+    var H = [w / 2, h / 2, d / 2], A = [H[0] - r, H[1] - r, H[2] - r], P = [], N = [], s = [0, 0, 0];
+    var V = function (ax) { var p = [s[0] * A[0], s[1] * A[1], s[2] * A[2]], n = [0, 0, 0]; p[ax] = s[ax] * H[ax]; n[ax] = s[ax]; return [p, n]; };
+    var tri = function (a, b, c) {
+      var u = [0, 1, 2].map(function (i) { return b[0][i] - a[0][i]; }), v = [0, 1, 2].map(function (i) { return c[0][i] - a[0][i]; });
+      var x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      if ([0, 1, 2].reduce(function (t, i) { return t + x[i] * (a[1][i] + b[1][i] + c[1][i]); }, 0) < 0) { var t = b; b = c; c = t; }
+      [a, b, c].forEach(function (q) { P.push(q[0][0], q[0][1], q[0][2]); N.push(q[1][0], q[1][1], q[1][2]); });
+    };
+    var quad = function (a, b, c, d) { tri(a, b, c); tri(a, c, d); };
+    var at = function (ax, va, u, vu, v, vv) { s[ax] = va; s[u] = vu; s[v] = vv; };
+    var SQ = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (var ax = 0; ax < 3; ax++) {
+      var u = (ax + 1) % 3, v = (ax + 2) % 3;
+      [-1, 1].forEach(function (g) {   // the flat face across ax, then the edge running along ax
+        quad.apply(null, SQ.map(function (q) { at(ax, g, u, q[0], v, q[1]); return V(ax); }));
+        [-1, 1].forEach(function (g2) {
+          at(ax, -1, u, g, v, g2); var a = V(u), d = V(v); at(ax, 1, u, g, v, g2); quad(a, V(u), V(v), d);
+        });
+      });
+    }
+    [-1, 1].forEach(function (x) { [-1, 1].forEach(function (y) { [-1, 1].forEach(function (z) { s = [x, y, z]; tri(V(0), V(1), V(2)); }); }); });
+    var bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    bg.setIndex(P.map(function (_, i) { return i; }).slice(0, P.length / 3));
+    return (CH[key] = bg);
+  };
+  var _bq = new Q(), _bp = new V3(), _bs = new V3();
+  var bevel = function (q, S) {   // a scaled unit box -> a chamfered box at its size, for solid parts in real and toon
+    q.matrix.decompose(_bp, _bq, _bs);
+    var w = Math.abs(_bs.x), h = Math.abs(_bs.y), d = Math.abs(_bs.z), r = Math.min(0.25 * Math.min(w, h, d), 0.02 * S);
+    if (r < 0.0025 * S) return;
+    q.geometry = chamfer(w, h, d, r); q.matrix = new M4().compose(_bp, _bq, new V3(1, 1, 1));
   };
   // smoothed copy of the normals for the outline hull: vertices at the same place share one direction
   var smoothNormals = function (bg) {
@@ -298,6 +374,8 @@ window.D3KIT = function (THREE, api) {
       var q = { geometry: p.geometry, role: p.role, matrix: off ? new M4().multiplyMatrices(off, p.matrix) : p.matrix, map: p.map };
       q.rgb = p.role === 'emit' ? emitC(p.color, style) : p.map ? new Col(1, 1, 1) : style === 'glow' ? C(glowRole(p.role), style).multiplyScalar(0.16) : C(p.color, style);
       if (p.map && p.color && p.role !== 'emit' && style !== 'glow') q.rgb = new Col(1, 1, 1);
+      q.rm = p.map ? RM.map : RM[p.role];
+      if (style !== 'glow' && p.geometry === GC.box && !p.map && p.role !== 'glass' && p.role !== 'emit') bevel(q, o.S || 1);
       var ov = o.materials && o.materials[p.role];
       var key = ov ? 'o:' + p.role : p.map ? 'm:' + p.map.uuid + p.role : p.role === 'emit' ? 'emit' : p.role === 'glass' ? 'glass' : 'solid';
       var b = buckets[key]; if (!b) { b = buckets[key] = { list: [], mat: ov || null, cls: p.role === 'emit' ? 'emit' : p.role === 'glass' ? 'glass' : 'solid', map: p.map, key: key }; order.push(b); }
@@ -827,12 +905,49 @@ window.D3KIT = function (THREE, api) {
   kit.tex = { screen: screenTex, sign: signTex };
   (window.D3KIT_PACKS || []).forEach(function (pack) { pack(E, kit, api); });
   kit.names = Object.keys(E);
+  // where an element stands on its own y = 0: the footprint [x0, z0, x1, z1] of each part that reaches the ground
+  var _fb = new THREE.Box3();
+  var feet = function (parts, S) {
+    var out = [];
+    parts.forEach(function (p) {
+      if (p.role === 'emit' || p.role === 'glass' || p.joint && p.joint !== 'legL' && p.joint !== 'legR') return;
+      var g = p.geometry; if (!g.boundingBox) g.computeBoundingBox();
+      _fb.copy(g.boundingBox).applyMatrix4(p.matrix);
+      if (_fb.min.y < 0.03 * S && _fb.max.y - _fb.min.y > 0.04 * S) out.push([_fb.min.x, _fb.min.z, _fb.max.x, _fb.max.z, _fb.max.y - _fb.min.y]);
+    });
+    return out;
+  };
+  // Contact shadows: a soft dark patch where each footprint meets the ground, darkest at the foot and eased out over a
+  // border that grows with the thing (a chair leg: a few cm; a cabinet: a hand's width; a wall: a soft corner).
+  // list: [{ x, z, w, d, h, yaw, y }] in world metres; one merged mesh, no texture.
+  kit.contact = function (list, k) {
+    var P = [], Cc = [], I = [], RING = [[0, 1], [0.35, 0.42], [1, 0]];
+    list.forEach(function (b) {
+      var e = Math.max(0.04, Math.min(0.35, 0.3 * Math.min(Math.max(b.w, b.d), b.h))), a = (b.w > 3 || b.d > 3 ? 0.3 : 0.45) * (k || 1);
+      var c = Math.cos(b.yaw || 0), sn = Math.sin(b.yaw || 0), base = P.length / 3;
+      RING.forEach(function (r) {
+        var hx = b.w / 2 + r[0] * e, hz = b.d / 2 + r[0] * e;
+        [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].forEach(function (q) { P.push(b.x + q[0] * c + q[1] * sn, b.y || 0.012, b.z - q[0] * sn + q[1] * c); Cc.push(0, 0, 0, a * r[1]); });
+      });
+      I.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      for (var r = 0; r < 2; r++) for (var j = 0; j < 4; j++) {
+        var a0 = base + r * 4 + j, a1 = base + r * 4 + (j + 1) % 4, b0 = a0 + 4, b1 = a1 + 4;
+        I.push(a0, b1, b0, a0, a1, b1);
+      }
+    });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 4)); g.setIndex(I);
+    var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.renderOrder = -1; m.userData.kitContact = true;
+    return m;
+  };
   kit.parts = function (name, opts) { return solve(name, opts); };
 
   kit.build = function (name, opts) {
     var parts = solve(name, opts), o = parts.opts, S = o.S, style = o.style, g = new THREE.Group();
     g.name = 'kit:' + name + (o.variant ? ':' + o.variant : '');
     g.userData = { kit: name, variant: o.variant || null, style: style, scale: S, joints: {}, surfaces: {}, halo: null, pool: null, light: null };
+    g.userData.feet = feet(parts, S);
     // pieces that move on their own (arms, legs, the book cover) get a pivot group each
     var by = {};
     parts.forEach(function (p) { var k = p.joint || ''; (by[k] || (by[k] = [])).push(p); });

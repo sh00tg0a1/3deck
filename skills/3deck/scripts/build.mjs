@@ -159,6 +159,23 @@ export const checkSingleFile = (text, who = die) => {
 };
 
 // ---------- "scene": "space": a room built from a description (assets/engine/space.js, catalog space.json) ----------
+// The engine ships in every deck, so its comments and indentation are dropped on the way in (the scene, the author's own code,
+// is left as written). Line by line, which is safe for these files: no template literals and no line continuations, so a
+// line that starts with // or opens a /* block is never inside a string. A block that closes before more code on the same
+// line keeps that line whole.
+export const slimJs = (src) => {
+  const out = []; let block = false;
+  for (const raw of src.split('\n')) {
+    const t = raw.trim();
+    if (block) { if (t.includes('*/')) { block = false; const rest = t.slice(t.indexOf('*/') + 2).trim(); if (rest) out.push(rest); } continue; }
+    if (!t || t.startsWith('//')) continue;
+    if (t.startsWith('/*')) { const e = t.indexOf('*/', 2); if (e < 0) { block = true; continue; } const rest = t.slice(e + 2).trim(); if (rest) out.push(rest); continue; }
+    out.push(t);
+  }
+  return out.join('\n');
+};
+export const slimCss = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.trim()).filter(Boolean).join('\n');
+const engineJs = (f) => slimJs(readText(path.join(ENGINE, f)));
 const CATALOG = JSON.parse(readText(path.join(ENGINE, 'space.json')));
 const NAME_RE = /^[a-z][a-z0-9_-]*$/;
 const keys = o => Object.keys(o).sort();
@@ -459,20 +476,20 @@ const build = (cfg, cfgDir, v) => {
   if (errors.length) die('the scene has problems that break on real GPUs or offline (references/pitfalls.md):\n  ' + errors.join('\n  '));
   const sceneSrc = readText(sceneFile);
   const packs = packsFor(sceneRef, sceneSrc, get(v, 'space', get(cfg, 'space')));
-  const css = ['runtime.css', 'stage.css', 'anchor.css', 'chart.css'].map(f => readText(path.join(ENGINE, f))).join('');
+  const css = ['runtime.css', 'stage.css', 'anchor.css', 'chart.css'].map(f => slimCss(readText(path.join(ENGINE, f)))).join('');
   const vars = `:root{--d3-bg:${get(look, 'bg', '#04060A')};--d3-accent:${get(look, 'accent', '#4FD8FF')};--d3-accent2:${get(look, 'accent2', '#3BE0A0')};--d3-dim:${get(look, 'dim', '#8FA3B8')}}`;
   const theme = get(look, 'theme', 'dark');
   let js = [
     'window.__3DECK__ = ' + dumps(runtimeCfg) + ';',
     readText(path.join(VENDOR, 'three.min.js')),
-    readText(path.join(ENGINE, 'chart.js')),     // before runtime.js: it wraps chart tables so the runtime sees one block
-    readText(path.join(ENGINE, 'runtime.js')),
-    readText(path.join(ENGINE, 'kit.js')),
-    ...packs.kit.map(f => readText(path.join(ENGINE, f))),
+    engineJs('chart.js'),     // before runtime.js: it wraps chart tables so the runtime sees one block
+    engineJs('runtime.js'),
+    engineJs('kit.js'),
+    ...packs.kit.map(engineJs),
     sceneSrc,
-    ...packs.space.map(f => readText(path.join(ENGINE, f))),
-    readText(path.join(ENGINE, 'anchor.js')),
-    readText(path.join(ENGINE, 'stage.js')),
+    ...packs.space.map(engineJs),
+    engineJs('anchor.js'),
+    engineJs('stage.js'),
   ].join('\n');
   if (!text.includes('</head>') || !text.includes('</body>')) die('the deck needs </head> and </body>');
   text = replaceOnce(text, '</head>', `<style data-3deck>${vars}\n${css}</style>\n</head>`);
