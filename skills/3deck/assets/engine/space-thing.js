@@ -7,7 +7,8 @@
   items: function (x) {
     var W = x.W, D = x.D, B = x.B, H = x.H;
     x.SLOT.thing = function (it) { return it.slot === 'front' ? 'front' : 'side'; };
-    var spec = function (o) { return { label: o.name, body: o.body, w: o.w, h: o.h, d: o.d, color: o.color, parts: o.parts, plate: o.plate, shelves: o.shelves }; };
+    // a thing with no colour of its own takes the room's (F.thing: dark steel in a machine room, white in a clinic)
+    var spec = function (o) { return { label: o.name, body: o.body, w: o.w, h: o.h, d: o.d, color: o.color || x.F.thing, parts: o.parts, plate: o.plate, shelves: o.shelves }; };
     // its footprint with every part that stands out, worked out once per item
     var bounds = function (o) {
       if (o._bb) return o._bb;

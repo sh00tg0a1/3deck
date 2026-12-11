@@ -33,9 +33,10 @@
   // A carrier page is shot in its surroundings, not as a full-frame close-up: the surface fills CTX.fill of the frame (more
   // only when the smallest text would come out under GOAL px, up to CTX.max), seen CTX.yaw degrees off its face and a little
   // off centre so the world beside it shows. The side and distance are chosen so nothing opaque stands between the face and
-  // the camera. api.surface(name, obj, {shot: {fill, max, yaw, pitch, eye, fx, below, keep}}) overrides any of these for one surface
+  // the camera. api.surface(name, obj, {shot: {fill, max, yaw, pitch, eye, fx, below, keep, with}}) overrides any of these for one surface
   // (max: the most of the frame it may take to make small text read; below: words in the sky sit this share of their height above the aim;
-  // keep: words on the floor keep this world point, the top of the thing behind them, in the frame).
+  // keep: words on the floor keep this world point, the top of the thing behind them, in the frame; with: spheres [x, y, z, r]
+  // of the things the page is about, one of which stays in the picture beside the words).
   var CTX = { fill: 0.5, max: 0.8, yaw: 12, pitch: 3, fx: 0.06 };
   var GOAL = 16;
   var FACEMAX = 0.45;    // a carrier shot that comes closer than wished keeps its face under this share of the frame
@@ -611,6 +612,42 @@
       });
       return Math.max(0, x1 - x0) * Math.max(0, y1 - y0) / 4;
     };
+    // The things a carrier's page is about (shot.with: [x, y, z, r] or [x, y, z, half width, half height] in world space; a
+    // space hands in each of its station's things as its box): how well the best of them is in the picture from this camera. Its
+    // centre must be well inside the frame; then the share of its rectangle (on screen) inside the frame, or, for a thing too
+    // big to come in whole (a dock door, a run of racks), the frame share it takes against a quarter of the frame (the frame
+    // is 2 x 2 in NDC, so a quarter is 1). 1: wholly in the picture
+    var sbQ = new V3();
+    var seenOne = function (cx, cy, rx, ry) {
+      if (Math.abs(cx) > 0.8 || Math.abs(cy) > 0.85) return 0;   // its middle well inside, not sliced by the edge
+      var a = 4 * rx * ry, i = Math.max(0, Math.min(1, cx + rx) - Math.max(-1, cx - rx)) * Math.max(0, Math.min(1, cy + ry) - Math.max(-1, cy - ry));
+      return a > 0 ? Math.min(1, i / Math.min(a, 1)) : 0;
+    };
+    var seenOf = function (cp, target, aspect, things, sx) {
+      ecF.copy(target).sub(cp).normalize(); ecR.crossVectors(ecF, UPY).normalize(); ecU.crossVectors(ecR, ecF);
+      var th = tanH(), tw = th * aspect, best = 0;
+      things.forEach(function (b) {
+        sbQ.set(b[0], b[1], b[2]).sub(cp);
+        var z = sbQ.dot(ecF);
+        var ry = b[4] == null ? b[3] : b[4];
+        if (z > b[3] * 0.5) best = Math.max(best, seenOne(sbQ.dot(ecR) / (z * tw) + sx, sbQ.dot(ecU) / (z * th), b[3] / (z * tw), ry / (z * th)));
+      });
+      return best;
+    };
+    var SEEN = 0.6;      // a carrier shot keeps at least this share of one of its things (shot.with) in the picture
+    // Is the carrier's face wholly inside the frame (a small margin kept)?
+    var faceIn = function (cp, target, aspect, s, sx) {
+      ecF.copy(target).sub(cp).normalize(); ecR.crossVectors(ecF, UPY).normalize(); ecU.crossVectors(ecR, ecF);
+      var th = tanH(), tw = th * aspect;
+      return parts(s).every(function (q) {
+        var f = frameOf(q), m = f.F.matrixWorld, bb = f.bb;
+        return [[0, 1], [2, 1], [0, 3], [2, 3]].every(function (ij) {
+          ecQ.set(bb[ij[0]], bb[ij[1]], 0).applyMatrix4(m).sub(cp);
+          var z = ecQ.dot(ecF);
+          return z > 0 && Math.abs(ecQ.dot(ecR) / (z * tw) + sx) <= 0.94 && Math.abs(ecQ.dot(ecU) / (z * th)) <= 0.94;
+        });
+      });
+    };
     var shotCache = {};
     var autoView = function (s, it) {
       var ASP = FR.aspect, key = s.name + ':' + (it ? it.k + ':' + it.fill : '');
@@ -633,29 +670,45 @@
         };
         // a face on the floor is read square on (words seen askew on the ground read as a mistake); an upright one a little off its face
         var yaws = sh.yaw != null ? [+sh.yaw] : flat ? [0, 6, -6, 12, -12] : [CTX.yaw, -CTX.yaw, CTX.yaw / 2, -CTX.yaw / 2, 0];
+        // A page about the things beside its carrier (shot.with) shows one of them: the search also tries wider angles, the
+        // words to either side of the frame, and standing back (the nearest that works) as far as the smallest text stays at GOAL px, at most 1.6 times: further
+        // and the page turns into a small screen in a big room; then verify says so and the station is laid out again
+        var WITH = !flat && sh.with && sh.with.length ? sh.with : null;
+        var fs = [1, 0.8, 0.62];
+        if (WITH) {
+          var fmax = clamp(it && it.eff ? it.eff / GOAL : 1.3, 1, 1.6);
+          fs = [1, 1.2, 1.4, 1.6].filter(function (f) { return f <= fmax + 1e-6; }).concat([0.8]);
+          if (sh.yaw == null) yaws = [CTX.yaw, -CTX.yaw, 2 * CTX.yaw, -2 * CTX.yaw, 0];   // past 24 degrees the words read askew
+        }
         var skip = kitOf(s), best = null;
         // nearest-to-the-wish first: the wished distance at each angle, then closer; then the same from higher up, looking
         // down over whatever stands in front (people at a table, a bed of plants); the first clear line wins
         [0, 14, 24].some(function (lift) {
           if (sh.eye != null && lift) return false;
-          return [1, 0.8, 0.62].some(function (f) {
+          return fs.some(function (f) {
             var d = Math.max(dmin, d0 * f);
             return yaws.some(function (dy, i) {
               var p = clamp(pitchOf(d) + lift, -80, flat ? 75 : 60), yr = (yaw0 + dy) * Math.PI / 180, pr = p * Math.PI / 180;
               cpos.set(c.x + d * Math.cos(pr) * Math.sin(yr), c.y + d * Math.sin(pr), c.z + d * Math.cos(pr) * Math.cos(yr));
-              var sx = sh.fx != null ? 2 * sh.fx - 1 : flat ? 0 : -(dy > 0 ? 1 : dy < 0 ? -1 : 0) * 2 * CTX.fx;
-              var b = blocked(g, n, cpos, skip), nc = nearClutter(cpos, c, d, ASP, skip), ec = edgeCut(cpos, c, d, ASP, s, sx);
-              // closer than wished only while the face keeps under FACEMAX of the frame
-              var big = f < 1 && faceShare(cpos, c, ASP, s, sx) > FACEMAX ? 1 : 0;
-              var score = b * 10 + nc * 4 + big * 3 + ec + (1 - f) + i * 0.01 + lift * 0.02;
-              if (!best || score < best.score) best = { score: score, dy: dy, p: p, d: d, b: b, nc: nc, ec: ec };
-              return b === 0 && nc === 0 && ec === 0 && !big;
+              var s0 = -(dy > 0 ? 1 : dy < 0 ? -1 : WITH ? 1 : 0) * 2 * CTX.fx;
+              // with things: the words a little off centre, then a third of the way over, then at a quarter of the frame with the thing across from them
+              var sxs = sh.fx != null ? [2 * sh.fx - 1] : flat ? [0] : WITH ? [s0, -s0, 2.5 * s0, -2.5 * s0, 4 * s0, -4 * s0] : [s0];
+              var b = blocked(g, n, cpos, skip), nc = nearClutter(cpos, c, d, ASP, skip);
+              return sxs.some(function (sx, j) {
+                var ec = edgeCut(cpos, c, d, ASP, s, sx), seen = WITH ? seenOf(cpos, c, ASP, WITH, sx) : 1;
+                if (WITH && j > 1 && !faceIn(cpos, c, ASP, s, sx)) return false;   // pushed aside, the carrier itself stays whole in the frame
+                // closer than wished only while the face keeps under FACEMAX of the frame
+                var big = f < 1 && faceShare(cpos, c, ASP, s, sx) > FACEMAX ? 1 : 0;
+                var score = b * 10 + nc * 4 + big * 3 + ec + Math.abs(1 - f) + i * 0.01 + j * 0.01 + lift * 0.02 + Math.max(0, SEEN - seen) * 6;
+                if (!best || score < best.score) best = { score: score, dy: dy, sx: sx, p: p, d: d, b: b, nc: nc, ec: ec, seen: seen };
+                return b === 0 && nc === 0 && ec === 0 && !big && seen >= SEEN;
+              });
             });
           });
         });
-        var fx = sh.fx != null ? +sh.fx : flat ? 0.5 : 0.5 - (best.dy > 0 ? 1 : best.dy < 0 ? -1 : 0) * CTX.fx;
+        var fx = sh.fx != null ? +sh.fx : flat ? 0.5 : WITH ? (best.sx + 1) / 2 : 0.5 - (best.dy > 0 ? 1 : best.dy < 0 ? -1 : 0) * CTX.fx;
         var view = { x: c.x + (off ? off[0] : 0), y: c.y + (off ? off[1] : 0), z: c.z + (off ? off[2] : 0), d: best.d, yaw: yaw0 + best.dy,
-          pitch: best.p, fx: fx, blocked: best.b, near: best.nc, cut: best.ec, subject: { x: c.x, y: c.y, z: c.z, r: Math.hypot(g.ww, g.hw) / 2 } };
+          pitch: best.p, fx: fx, blocked: best.b, near: best.nc, cut: best.ec, seen: WITH ? best.seen : null, subject: { x: c.x, y: c.y, z: c.z, r: Math.hypot(g.ww, g.hw) / 2 } };
         // Words on the floor sit in the lower part of the frame, so what stands beyond them (the station) is in the picture;
         // words in the sky (shot.below: a share of the face's height) sit in the upper part, over the treetops and the ground.
         // The camera stays where the search put it; only its aim moves.
@@ -1211,6 +1264,20 @@
       }, 150);
     });
 
+    // for verify: how well the page's things (shot.with) are in the picture from the live camera, within the stage's frame
+    var seenLive = function (it) {
+      var w = it.s && it.s.shot && it.s.shot.with;
+      if (!w || !w.length) return null;
+      cam.updateMatrixWorld();
+      var W0 = window.innerWidth, H0 = window.innerHeight, k = Math.min(W0 / 1280, H0 / 720), hx = 1280 * k / W0, hy = 720 * k / H0, best = 0, q = new V3(), e = new V3(), P = cam.projectionMatrix.elements;
+      w.forEach(function (b) {
+        var z = -e.set(b[0], b[1], b[2]).applyMatrix4(cam.matrixWorldInverse).z;
+        if (z <= b[3] * 0.5) return;
+        q.set(b[0], b[1], b[2]).project(cam);
+        best = Math.max(best, seenOne(q.x / hx, q.y / hy, b[3] * P[0] / z / hx, (b[4] == null ? b[3] : b[4]) * P[5] / z / hy));
+      });
+      return Math.round(best * 100) / 100;
+    };
     // for verify scripts and screenshots
     window.__3deckAnchor = {
       surfaces: surfaces, points: points, camera: cam,
@@ -1220,7 +1287,7 @@
           var r = it.el.getBoundingClientRect();
           return { k: it.k, name: it.name, surface: it.s && it.s.name, ok: it.state > 0, el: it.el, info: it.info, eff: it.eff, minPx: it.eff, fit: it.mode,
             promoted: !!it.promoted, loose: !!it.loose, tone: it.el.className.replace(/.*d3-tone-(\w+).*/, '$1'), rect: { l: r.left, t: r.top, r: r.right, b: r.bottom },
-            fill: it.fill, area: areaOf(it), cover: coverOf(it) };
+            fill: it.fill, area: areaOf(it), cover: coverOf(it), seen: seenLive(it), about: (it.s && it.s.shot && it.s.shot.about) || null };
         });
       },
       calls: function () {

@@ -7,7 +7,9 @@
     "garden": "an outdoor garden plot: lawn, a gravel path, a timber fence with a hedge and trees behind it",
     "park": "an outdoor park: lawn, a paved path, a low clipped hedge, a row of trees",
     "street": "an outdoor street front: paving, shop fronts and the facades above them, a kerb and the road",
-    "factory": "a factory hall: grey block walls with a darker dado, a concrete floor with yellow walkway lines, steel roof trusses, high-bay lamps, steel columns between the stations, a band of high windows"
+    "factory": "a factory hall: grey block walls with a darker dado, a concrete floor with yellow walkway lines, steel roof trusses, high-bay lamps, steel columns between the stations, a band of high windows",
+    "clinic": "a clinic (an emergency department, a ward, a treatment room): pale walls with a teal wayfinding stripe and a bumper rail, a light sheet-vinyl floor, a suspended ceiling with flat light panels, cubicle curtains and hand-rub dispensers between the stations, double doors with porthole windows at the near end",
+    "machine": "a machine room (a data centre, a server or equipment room): light grey wall panels, a raised floor of grey tiles with a perforated row, a dark open ceiling with yellow cable trays on hanger rods and a red suppression pipe, linear lights, extinguishers and sensor panels between the stations, a steel door with a card reader at the near end"
   },
   "light": {
     "night": "evening outside the windows (city lights), the room lit by its own lamps",
@@ -565,6 +567,211 @@
         "down": "bool"
       },
       "max_parts": 10
+    },
+    "bed": {
+      "slot": "front",
+      "where": "indoor",
+      "rooms": [
+        "clinic"
+      ],
+      "pack": "care",
+      "about": "a hospital bed, head to the wall: castor base, mattress on a raised back, side rails, pillow, a folded blanket, an IV pole with a bag and its line",
+      "parts": [
+        "rail",
+        "iv"
+      ],
+      "options": {}
+    },
+    "monitor": {
+      "slot": "side",
+      "where": "indoor",
+      "rooms": [
+        "clinic"
+      ],
+      "pack": "care",
+      "about": "a patient monitor on a rolling stand: ECG and pleth traces, numbers at the right",
+      "parts": [
+        "screen"
+      ],
+      "options": {}
+    },
+    "crashcart": {
+      "slot": "side",
+      "where": "indoor",
+      "rooms": [
+        "clinic"
+      ],
+      "pack": "care",
+      "about": "the red resuscitation trolley (crash cart): five drawers, a top tray, a defibrillator on top (screen and paddles), a green oxygen cylinder at its side",
+      "parts": [
+        "drawers",
+        "defib",
+        "oxygen"
+      ],
+      "options": {}
+    },
+    "vent": {
+      "slot": "side",
+      "where": "indoor",
+      "rooms": [
+        "clinic"
+      ],
+      "pack": "care",
+      "about": "a ventilator on its wheeled stand: a white unit with a touch screen showing traces, a blue breathing hose on an arm",
+      "parts": [
+        "screen",
+        "hose"
+      ],
+      "options": {}
+    },
+    "counter": {
+      "slot": "front",
+      "where": "indoor",
+      "rooms": [
+        "clinic"
+      ],
+      "pack": "care",
+      "about": "a triage or reception counter: a white front with the room's stripe and a raised wood ledge, a monitor and a nurse behind it; monitor: a vital-signs monitor on a stand at its end (default true); person: false leaves the counter unstaffed",
+      "parts": [
+        "person",
+        "monitor"
+      ],
+      "when": {
+        "person": [
+          "person",
+          true
+        ],
+        "monitor": [
+          "monitor",
+          true
+        ]
+      },
+      "options": {
+        "monitor": "bool",
+        "person": "bool"
+      }
+    },
+    "seats": {
+      "slot": "front",
+      "where": "indoor",
+      "rooms": [
+        "clinic"
+      ],
+      "pack": "care",
+      "about": "a row of linked waiting seats on a steel beam; count: 2 to 6 (default 4)",
+      "options": {
+        "count": "int"
+      }
+    },
+    "sink": {
+      "slot": "side",
+      "where": "indoor",
+      "rooms": [
+        "clinic"
+      ],
+      "pack": "care",
+      "about": "a hand-wash basin on the wall: an elbow tap, a soap dispenser, a towel box and a splash-back above it",
+      "parts": [
+        "soap"
+      ],
+      "options": {}
+    },
+    "servers": {
+      "slot": "side",
+      "where": "indoor",
+      "rooms": [
+        "machine"
+      ],
+      "pack": "tech",
+      "about": "a row of server racks: face front (default) shows the servers with their drive bays and status lights, a storage shelf with a status display at eye height and a blue light bar on top; face back shows cable bundles, fan grilles and red and black power strips; count: 2 to 5 racks (default 3); alert: false turns the status display green (default true: amber, something is wrong)",
+      "parts": [
+        "panel",
+        "lights",
+        "cables",
+        "fans",
+        "power",
+        "label"
+      ],
+      "when": {
+        "panel": [
+          "face",
+          "front",
+          "front"
+        ],
+        "lights": [
+          "face",
+          "front",
+          "front"
+        ],
+        "cables": [
+          "face",
+          "front",
+          "back"
+        ],
+        "fans": [
+          "face",
+          "front",
+          "back"
+        ],
+        "power": [
+          "face",
+          "front",
+          "back"
+        ]
+      },
+      "options": {
+        "face": [
+          "front",
+          "back"
+        ],
+        "count": "int",
+        "alert": "bool"
+      }
+    },
+    "pdu": {
+      "slot": "side",
+      "where": "indoor",
+      "rooms": [
+        "machine"
+      ],
+      "pack": "tech",
+      "about": "a power distribution cabinet: meters and readouts behind a glass upper door, indicator lamps, three rows of breakers (one tripped), a warning triangle",
+      "parts": [
+        "meter",
+        "breakers",
+        "lights"
+      ],
+      "options": {}
+    },
+    "ups": {
+      "slot": "side",
+      "where": "indoor",
+      "rooms": [
+        "machine"
+      ],
+      "pack": "tech",
+      "about": "a UPS cabinet with its status screen and load bars, and its louvred battery cabinet beside it",
+      "parts": [
+        "screen",
+        "battery"
+      ],
+      "options": {}
+    },
+    "crac": {
+      "slot": "side",
+      "where": "indoor",
+      "rooms": [
+        "machine"
+      ],
+      "pack": "tech",
+      "about": "a precision air conditioner: a pale cabinet, the return-air grille across its top, a control screen, the supply grille low down, a drip tray and a yellow leak-detection cable on the floor in front of it",
+      "parts": [
+        "screen",
+        "return",
+        "supply",
+        "leak"
+      ],
+      "options": {}
     }
   },
   "outdoor": [
@@ -588,6 +795,20 @@
         "compose"
       ],
       "rooms": []
+    },
+    "care": {
+      "file": "space-care.js",
+      "kit": [],
+      "rooms": [
+        "clinic"
+      ]
+    },
+    "tech": {
+      "file": "space-tech.js",
+      "kit": [],
+      "rooms": [
+        "machine"
+      ]
     }
   }
 }

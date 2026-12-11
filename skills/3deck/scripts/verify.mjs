@@ -25,7 +25,8 @@
 //   place     with "text": "world", every content page anchors its words (data-on / data-at), leans back (data-lean), is a chart or cues the scene, or says data-float
 //   read      anchored text is at least 14 px at 1280x720
 //   carrier   a page on a carrier (data-on) is shot in its surroundings (its words cover at most ~half the frame), its words
-//             fill the face (at least half its height, 30% of it), and nothing in the scene stands in front of its words
+//             fill the face (at least half its height, 30% of it), nothing in the scene stands in front of its words, and in a
+//             space one of the station's things (what the page is about) is in the picture beside them
 //   sync      arriving at a callout page, each callout box comes in with its words, not while the camera is still flying
 //   focus     with a real mouse: pointing at a linked element (data-cue, a chart row) or at its point in the scene focuses it
 //             and sets its cues; a click pins the focus, a click on nothing lets it go
@@ -195,6 +196,7 @@ const T = {
   dissolveMax: 0.6,    // comfort: at most this share of page turns may dissolve instead of flying, unless the scene says cuts: true
   carrierFill: 0.3,    // carrier: the box round the words covers at least this share of their board or screen...
   carrierSpan: 0.5,    // carrier: ...and reaches down at least this share of its height (else: a strip of words on a bare board)
+  carrierSeen: 0.5,    // carrier: in a space, one of the station's things stands this well in the picture beside the words (shot.with)
   contrast: 3,         // contrast: the cover's and the end's words against the scene behind them (WCAG ratio, large text)
   contrastBody: 4.5,   // contrast: a smaller line (under 29 px high: 24 px type) on the ground or in the sky (WCAG ratio, body text)
   bleedStep: 10,       // bleed: a step this big (0..255) across the stage's edge, flat on both sides, is a drawn line...
@@ -773,7 +775,7 @@ async function readCheck(meta, skipped) {
   const t0 = Date.now(), bad = [], cbad = [], cinfo = [];
   const doRead = !skip.has('read'), doCar = !skip.has('carrier');
   // surfaces (items) and callouts (calls) alike; callouts hide while their pins are small, so read them once settled
-  const ALL = `[...__3deckAnchor.items().map(i => ({ k: i.k, name: i.name, eff: i.eff, kind: 'surface', area: i.area, cover: i.cover, alpha: i.info ? i.info.alpha : 0, loose: i.loose })), ...(__3deckAnchor.calls ? __3deckAnchor.calls().map(c => ({ k: c.k, name: c.name, eff: c.minPx, kind: 'callout' })) : [])]`;
+  const ALL = `[...__3deckAnchor.items().map(i => ({ k: i.k, name: i.name, eff: i.eff, kind: 'surface', area: i.area, cover: i.cover, seen: i.seen, about: i.about, alpha: i.info ? i.info.alpha : 0, loose: i.loose })), ...(__3deckAnchor.calls ? __3deckAnchor.calls().map(c => ({ k: c.k, name: c.name, eff: c.minPx, kind: 'callout' })) : [])]`;
   // words that lean back (data-lean): runtime.js eases the tilt until every line reads; a block it could not save is too long
   const leans = doRead ? await js(`deck.slides.map((s, k) => s._lean ? { k, deg: s._lean.deg, px: s._lean.minPx, ok: s._lean.ok } : null).filter(Boolean)`) : [];
   for (const l of leans) if (!l.ok) bad.push(`slide ${l.k + 1}: the leaning words (data-lean) get as small as ${l.px} px even at ${l.deg} degrees (limit ${T.readPx}); shorten the block, or drop data-lean on that slide`);
@@ -781,6 +783,8 @@ async function readCheck(meta, skipped) {
   const ks = await js(`window.__3deckAnchor ? [...new Set(${ALL}.map(i => i.k))] : null`);
   if ((!ks || !ks.length) && leans.length) { if (doRead) check('read', !bad.length, bad.length ? bad.join(' | ') : `no anchored text${leanNote}, every leaning line at least ${T.readPx} px`, Date.now() - t0); if (doCar) check('carrier', 'skip', 'no page on a carrier (data-on) in this deck', Date.now() - t0); return; }
   if (!ks || !ks.length) { if (doRead) check('read', 'skip', 'no anchored text (data-on / data-at) in this deck', Date.now() - t0); if (doCar) check('carrier', 'skip', 'no page on a carrier (data-on) in this deck', Date.now() - t0); return; }
+  // the things that have callouts of their own somewhere in the deck (data-at="beds.herbs" counts for "beds")
+  const called = new Set(await js(`[...document.querySelectorAll('[data-at]')].map(e => e.dataset.at.split('.')[0])`) || []);
   let n = 0;
   for (const k of ks) {
     const items = await js(`(async () => {
@@ -814,6 +818,10 @@ async function readCheck(meta, skipped) {
     for (const it of items.filter(i => i.kind === 'surface' && i.alpha > 0.5)) {
       cinfo.push(`${k + 1} ${Math.round(it.area * 100)}%${it.wf != null ? ` on ${Math.round(it.wf.w * 100)}x${Math.round(it.wf.h * 100)}% of its face` : ''}`);
       if (it.wf != null && (it.wf.a < T.carrierFill || it.wf.h < T.carrierSpan)) cbad.push(`slide ${k + 1}: the words on "${it.name}" take ${Math.round(it.wf.w * 100)}% of its width and ${Math.round(it.wf.h * 100)}% of its height (want at least ${Math.round(T.carrierSpan * 100)}% of the height and ${Math.round(T.carrierFill * 100)}% of the face): a big board with a strip of words reads as unfinished. Use a smaller carrier for a short page (a sign, a poster, a plaque), or put more of the page on it; a fixed layout (data-fit="box") keeps its box, so drop it`);
+      // a thing with a callout page of its own (data-at on it or its parts) is shown close up there; the page beside it need not
+      if (it.seen != null && it.seen < T.carrierSeen && !(it.about && it.about.length && it.about.every(n => called.has(n)))) cbad.push(`slide ${k + 1}: the page on "${it.name}" does not show what it is about: none of the things at its station${it.about && it.about.length ? ` (${it.about.join(', ')})` : ''} is well in the picture beside the words (best ${Math.round(it.seen * 100)}%, want ${Math.round(T.carrierSeen * 100)}%). ` + (it.eff != null && it.eff < 17
+        ? `Its smallest words are already at ${Math.round(it.eff)} px, so the camera cannot stand back to take the thing in: shorten the page or split it over two pages, drop small side notes, or give the thing a page of callouts of its own (data-at) and keep this page short`
+        : `Put the carrier right beside the thing the page talks about, in the same station; give a small carrier (a poster, a book) a bigger one so the camera can stand back; or put the words on the thing as callouts (data-at)`));
       if (it.area > T.carrierArea) cbad.push(`slide ${k + 1}: the words on "${it.name}" cover ${Math.round(it.area * 100)}% of the frame (limit ${Math.round(T.carrierArea * 100)}%): it reads as a flat slide in a frame, not as a thing in the scene. Let the engine frame the carrier (drop the scene's own view for it), or give it a bigger carrier`);
       // something passing (a walker, a bird) may be in front at this instant; only what stays in front counts:
       // move scene time on twice by 2 s and keep the smallest share hidden

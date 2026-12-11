@@ -8,7 +8,7 @@ When the talk happens in one place, indoors or outdoors, describe the place in `
 
 `build.mjs` checks the description against the catalog (`assets/engine/space.json`) and stops when the deck names something the room does not have.
 
-Use it for meeting rooms, studios, offices, classrooms and labs, factory halls, and outdoors for garden plots, parks and street fronts: any talk whose things stand along a wall, a fence or a row of shops. For journeys, weather and other worlds (a flooded street in the rain, a route through space), use a ready-made scene (`references/metaphors.md`).
+Use it for meeting rooms, studios, offices, classrooms and labs, factory halls, clinics and wards, machine rooms, and outdoors for garden plots, parks and street fronts: any talk whose things stand along a wall, a fence or a row of shops. For journeys, weather and other worlds (a flooded street in the rain, a route through space), use a ready-made scene (`references/metaphors.md`).
 
 ## Example
 
@@ -42,7 +42,7 @@ This is the whole scene of the retrospective demo (`demo/interior`): a night-tim
 
 | Field | Values |
 | --- | --- |
-| `room` | Indoors: `meeting` (charcoal walls, walnut slats, dark floor, linear pendants, a thin LED line), `studio` (plaster, oak floor, warm lamps), `office` (pale walls, light oak), `factory` (a hall 5 m high: block walls, a concrete floor with yellow walkway lines, steel roof trusses, high-bay lamps, steel columns between the stations, a roller door at the near end). Outdoors: `garden` (lawn, gravel path, timber fence, hedge and trees behind), `park` (lawn, paved path, clipped hedge, a row of trees), `street` (paving, shop fronts and facades, the kerb and the road). A lab, a clinic or a control room has no room of its own: take `office` (pale and clean) and build the instruments as `thing` items (`references/compose.md`). Default `meeting` |
+| `room` | Indoors: `meeting` (charcoal walls, walnut slats, dark floor, linear pendants, a thin LED line), `studio` (plaster, oak floor, warm lamps), `office` (pale walls, light oak), `factory` (a hall 5 m high: block walls, a concrete floor with yellow walkway lines, steel roof trusses, high-bay lamps, steel columns between the stations, a roller door at the near end), `clinic` (an emergency department, a ward, a treatment room: pale walls with a teal stripe and a bumper rail, a vinyl floor, a suspended ceiling with light panels, cubicle curtains between the stations, porthole doors at the near end), `machine` (a machine room, a data centre: light grey wall panels, a raised floor of grey tiles, a dark open ceiling with yellow cable trays and a red suppression pipe, cool white light, a steel door with a card reader at the near end). Outdoors: `garden` (lawn, gravel path, timber fence, hedge and trees behind), `park` (lawn, paved path, clipped hedge, a row of trees), `street` (paving, shop fronts and facades, the kerb and the road). A lab or a control room has no room of its own: take `office` (pale and clean) and build the instruments as `thing` items (`references/compose.md`). Default `meeting` |
 | `light` | `night`, `dusk`, `day`. Indoors: what the windows show, the room lit by its lamps. Outdoors: the sky and the sun; at night the moon, lit windows and warm lamps near the stations. Default `night` |
 | `stations` | Exactly one per zone, in zone order: station 0 is zone 0. Each is `{ "items": [ ... ] }` |
 | item `type` | One of the items below |
@@ -106,6 +106,29 @@ In a `factory` the indoor items above fit too (a `display` hangs on a steel pane
 
 A factory deck carries the factory parts (about 37 KB); a deck in any other room carries none of them.
 
+In a `clinic` the indoor items above fit too, and these stand only in a `clinic`:
+
+| Item | Slot | Carries a page (`data-on`) | Points (`data-at`) | Options |
+| --- | --- | --- | --- | --- |
+| `bed` | front | no | `name`, `.rail`, `.iv` | a hospital bed, head to the wall: rails, pillow, blanket, an IV pole with its bag and line |
+| `monitor` | side | no | `name`, `.screen` | a patient monitor on a rolling stand, ECG and pleth traces |
+| `crashcart` | side | no | `name`, `.drawers`, `.defib`, `.oxygen` | the red resuscitation trolley: drawers, a defibrillator on top, an oxygen cylinder |
+| `vent` | side | no | `name`, `.screen`, `.hose` | a ventilator on its stand, its screen and breathing hose |
+| `counter` | front | no | `name`, `.monitor`, `.person` | a triage or reception counter, a nurse and a vital-signs monitor; `monitor`, `person`: false leaves them out |
+| `seats` | front | no | `name` | linked waiting seats; `count` 2–6 (4) |
+| `sink` | side | no | `name`, `.soap` | a hand-wash basin with its soap dispenser |
+
+In a `machine` room the indoor items above fit too, and these stand only there:
+
+| Item | Slot | Carries a page (`data-on`) | Points (`data-at`) | Options |
+| --- | --- | --- | --- | --- |
+| `servers` | side | no | `name`, `.label`; front: `.panel`, `.lights`; back: `.cables`, `.fans`, `.power` | a row of server racks; `face`: `front` (servers and their status lights, a storage shelf with a status display; the default) or `back` (patch cords, tied cable bundles, fan grilles, red and black power strips); `count` 2–5 racks (3); `alert`: false turns the status display green (default amber) |
+| `pdu` | side | no | `name`, `.meter`, `.breakers`, `.lights` | a power distribution cabinet: meters behind glass, indicator lamps, rows of breakers |
+| `ups` | side | no | `name`, `.screen`, `.battery` | a UPS with its status screen, and its battery cabinet |
+| `crac` | side | no | `name`, `.screen`, `.return`, `.supply`, `.leak` | a precision air conditioner: the return grille on top, the supply grille low down, a leak-detection cable on the floor |
+
+A clinic or machine-room deck carries its room's parts (about 18 KB); a deck in any other room carries none of them.
+
 For a thing none of these is (an analyser, a centrifuge, a scanner, a kiosk, a tank), any room takes a `thing`: a body and the parts that say what it is, put together by the engine (`compose.md`):
 
 | Item | Slot | Carries a page (`data-on`) | Points (`data-at`) | Options |
@@ -126,6 +149,8 @@ Do this in wizard step 2 when the user names no scene. Use the user's language f
    - a walk, a neighbourhood plan, outdoor events: a park
    - a shop, a local campaign, a market: a street
    - a production line, a plant tour, manufacturing, warehousing, shipping: a factory
+   - an emergency department, a ward, triage, patient care: a clinic
+   - a data centre, a server room, IT operations, power and cooling: a machine room
    
    Pick `room` and `light` from that: `night` for a calm, focused mood, `day` for an open, bright one.
 2. **For each zone, what do its pages talk about?** For every page, write down the one thing it is about.
@@ -146,6 +171,8 @@ Do this in wizard step 2 when the user names no scene. Use the user's language f
      - outdoors, a meeting or a plan made together: a `picnic` table with `papers`
      - in a factory, the steps of a process: a `line`, with a step per point and who works it (`by`)
      - in a factory, a machine and its state: a `machine`; stock and picking: a `rack` (`cart` for the trolley); goods ready to go: `pallets` (`.forklift`); loading and shipping: a `dock` (`.truck`); checking and rejects: an `inspect` bench (`.piece`, `.ok`, `.ng`)
+     - in a clinic, a patient and their care: a `bed` (`.rail`, `.iv`) with a `monitor`; an emergency: a `crashcart`, a `vent`; arrival and triage: a `counter` (`.person`, `.monitor`) and `seats`; hygiene: a `sink`
+     - in a machine room, servers and their state: `servers` (`.panel`, `.lights`; turned round, `face: back`, for cabling, fans and power: `.cables`, `.fans`, `.power`); power: a `pdu` (`.meter`, `.breakers`) and a `ups` (`.screen`, `.battery`); cooling: a `crac` (`.return`, `.supply`, `.leak`)
      - a piece of equipment or an object that none of these is (an analyser and its inlet, a kiosk and its ticket slot, a tank and its gauge): a `thing`, its parts named after the points (`compose.md`)
    - A thing that is in the room but not on a page (a shelf, a plant) is scenery. At most one per station.
 4. **Keep each station small:** one main item, and one or two beside it. A station with five items is too wide for the camera to show well. Two pages of words in one zone means two carriers at that station, and at most one more thing beside them.
@@ -164,7 +191,7 @@ Show the user the result as a table (station, items, what each page sits on) bef
 - **Layout.** Stations stand along the back wall of one long room, in zone order, with plants and slat panels between them. The near end is a window wall and the far end a glass partition onto a corridor.
 - **Tables.** A table at a station that also has a screen or board turns its head to that wall, the way meeting rooms are laid out. People sit along its sides and nobody blocks the screen. On its own, a table runs along the wall.
 - **Camera.**
-  - A page on a carrier is shot in its surroundings, from a side where nothing stands in front, nothing is close to the lens, and no other carrier is cut in half by the frame edge.
+  - A page on a carrier is shot in its surroundings, from a side where nothing stands in front, nothing is close to the lens, and no other carrier is cut in half by the frame edge. One of the station's own things (what the page is about; not another page's carrier, not what dresses the room: a plant, a lamp, a shelf, a clock, a window) stands in the picture beside the words: the camera turns up to 24 degrees, puts the words to one side and stands back while the text stays readable. So give each carrier its thing in the same station (the whiteboard beside the conveyor, the screen beside the counter); `verify carrier` fails a page whose station shows nothing beside its words, unless every thing there has callouts of its own on another page (it is shown close up there). A long page keeps the camera close: give such a page a station of its own, or fewer words.
   - Words on the floor are shot square on from their foot, looking down at about 50 degrees, with the station beyond them in the upper part of the frame. The tallest thing standing behind the words (an instrument, a machine; not a plant or what hangs on the wall) stays whole in the frame up to 1.6 m: the camera tips up and, if the words would leave the bottom, stands back a little. Words in the sky are shot from eye height on the path, looking up, with the treetops along the bottom of the frame.
   - A page of callouts is framed on its points, nearly face on for the wall and three-quarter from above for a table.
   - Any other page shows its station, with the subject right of centre.
@@ -172,7 +199,7 @@ Show the user the result as a table (station, items, what each page sits on) bef
   - Every move stays inside the room.
 - **Width.** A carrier is sized for a page of about six lines; the engine scales the page to fit its face. Make it wider (`"w"`) only when verify `read` or the engine's warning says the text comes out under 14 px.
 - **Carriers without a page** show their own content: a dashboard on the display, a marker drawing on the board, a print in the frame.
-- **Light.** One shadowed light follows the camera, warm lights gather at the nearest stations, and LED lines run along the ceiling and the wall.
+- **Light.** One shadowed light follows the camera, lights gather at the nearest stations (warm; cool white in a machine room), and LED lines run along the ceiling and the wall.
 
 ## Limits
 

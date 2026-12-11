@@ -176,11 +176,12 @@ window.D3SCENE = function (THREE, api) {
 
   // ---------- materials ----------
   var mk = function (opt) { var o = { vertexColors: true, roughness: 0.7, metalness: 0 }; for (var k in opt) o[k] = opt[k]; return kit.probe(new THREE.MeshStandardMaterial(o), 0.7); };
-  var floorTex = F.floorTex === 'planks' ? texPlanks : texConcrete;
+  // a pack's room may bring its own floor (F.floorMap: sheet vinyl, raised-floor tiles), with its tile size and roughness
+  var floorTex = F.floorMap ? F.floorMap(canvasTex, specks) : F.floorTex === 'planks' ? texPlanks : texConcrete;
   var MAT = {
     wood: { m: mk({ map: texWood, roughness: 0.5 }), tile: 1.1, cast: true },
     slat: { m: mk({ map: texWoodV, roughness: 0.6 }), tile: 0.9, cast: true },
-    floor: { m: mk({ map: floorTex, roughness: F.floorTex === 'planks' ? 0.5 : 0.55, metalness: F.floorTex === 'planks' ? 0 : 0.04 }), tile: F.floorTex === 'planks' ? 1.6 : 2.4, cast: false },
+    floor: { m: mk({ map: floorTex, roughness: F.floorRough || (F.floorTex === 'planks' ? 0.5 : 0.55), metalness: F.floorTex === 'planks' ? 0 : 0.04 }), tile: F.floorTile || (F.floorTex === 'planks' ? 1.6 : 2.4), cast: false },
     paint: { m: mk({ map: texPaint, roughness: 0.92 }), tile: 1.5, cast: true },
     ceil: { m: mk({ roughness: 0.95 }), tile: 1, cast: false },
     fabric: { m: mk({ map: texFabric, roughness: 1 }), tile: 0.45, cast: true },
@@ -239,9 +240,11 @@ window.D3SCENE = function (THREE, api) {
     m.premultiply(FM);
     parts[mat].push({ g: geo, m: m, c: cc(color) });
     foot(mat, geo, m);
-    if (TRACK) { if (!geo.boundingBox) geo.computeBoundingBox(); TRACK.union(_tb.copy(geo.boundingBox).applyMatrix4(m)); }
+    if (TRACK) { if (!geo.boundingBox) geo.computeBoundingBox(); _tb.copy(geo.boundingBox).applyMatrix4(m); if (_tb.min.y < OVER) TRACK.union(_tb); }
   };
-  // the room a station's things take (world box), while one is built: floor words in front of them keep them in the shot
+  // the room a station's things take (world box), while one is built: floor words in front of them keep them in the shot.
+  // What hangs overhead (a pendant over the table, a cable up to the tray: its bottom above OVER) is not the thing's body
+  var OVER = 2.2;
   var TRACK = null, _tb = new THREE.Box3();
   // contact shadows (kit.contact): every part that stands on the ground, the room's own furniture and kit elements alike
   var CONTACT = [], NOFOOT = { floor: 1, grass: 1, gravel: 1, paving: 1, soil: 1, glow: 1, glass: 1, ceil: 1 }, _cb = new THREE.Box3();
@@ -315,7 +318,14 @@ window.D3SCENE = function (THREE, api) {
         CONTACT.push({ x: g.position.x + lx * cy + lz * sy, z: g.position.z - lx * sy + lz * cy, w: f[2] - f[0], d: f[3] - f[1], h: f[4], yaw: g.rotation.y });
       });
     }
-    if (TRACK) TRACK.union(_tb.setFromObject(g));
+    if (TRACK) {   // its solid parts only (not a lamp's halo or the pool of light it throws)
+      g.updateMatrixWorld(true);
+      g.traverse(function (m) {
+        if (!m.isMesh || !m.geometry || (m.material && m.material.transparent)) return;
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        _tb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); if (_tb.min.y < OVER) TRACK.union(_tb);
+      });
+    }
     S.add(g); return g;
   };
   var pt = function (name, x, y, z, r) { if (api.point) api.point(name, wp(x, y, z), { r: r || 0.4 }); };
@@ -1054,21 +1064,36 @@ window.D3SCENE = function (THREE, api) {
     var air = items.filter(function (it) { return slotOf(it) === 'sky'; }), grounded = items.filter(function (it) { return slotOf(it) !== 'sky'; });
     if (!grounded.length) grounded = [{ type: 'plant', name: 'z' + k + '.plant' }];
     var along = grounded.filter(function (it) { return slotOf(it) !== 'front'; }), front = grounded.filter(function (it) { return slotOf(it) === 'front'; });
-    var wa = along.reduce(function (s, it) { return s + W[it.type](it); }, 0) + 0.3 * Math.max(0, along.length - 1);
-    var wf = front.reduce(function (s, it) { return s + W[it.type](it); }, 0) + 0.4 * Math.max(0, front.length - 1);
-    var da = along.reduce(function (m, it) { return Math.max(m, D[it.type](it)); }, 0);
-    var df = front.reduce(function (m, it) { return Math.max(m, D[it.type](it)); }, 0);
-    // x of every item along the edge, then of the front block. A front block (other than a table turned head-on to a
-    // screen) does not stand in front of a carrier with a page on it: it moves to the side, so the page is shot clear
-    var xa = [], xx = -wa / 2;
-    along.forEach(function (it) { var w = W[it.type](it); xa.push(xx + w / 2); xx += w + 0.3; });
-    var fx0 = -wf / 2, cspan = null;
-    along.forEach(function (it, j) { if (USED[it.name]) { var w = W[it.type](it); cspan = cspan || [1e9, -1e9]; cspan[0] = Math.min(cspan[0], xa[j] - w / 2); cspan[1] = Math.max(cspan[1], xa[j] + w / 2); } });
-    if (cspan && front.length && !front.some(headOn) && fx0 < cspan[1] && fx0 + wf > cspan[0]) {
-      var right = cspan[1] + 0.2, left = cspan[0] - 0.2 - wf;      // the side with less overhang
-      fx0 = Math.abs(right + wf / 2) <= Math.abs(left + wf / 2) ? right : left;
+    var paged = function (it) { return USED[it.name] || USED[it.name + '.L'] || USED[it.name + '.R']; };
+    var byWall = function (it) { it._out = D[it.type](it) / 2 + 0.15; return it; };   // a front thing standing by the wall, drawn round its middle
+    // words on the floor are read standing at their foot, looking at what stands behind them: the station's other front
+    // things (seats, a bed, a bench) move back to the wall behind the words, where the floor shot keeps them in the picture
+    if (front.some(function (it) { return it.type === 'floor' && USED[it.name]; })) {
+      along = along.concat(front.filter(function (it) { return it.type !== 'floor' && !headOn(it); }).map(byWall));
+      front = front.filter(function (it) { return it.type === 'floor' || headOn(it); });
     }
-    var lo = Math.min(-wa / 2, fx0), hi = Math.max(wa / 2, fx0 + wf), mid = (lo + hi) / 2;
+    var wa, wf, da, df, xa, fx0, cspan;
+    var measure = function () {
+      wa = along.reduce(function (s, it) { return s + W[it.type](it); }, 0) + 0.3 * Math.max(0, along.length - 1);
+      wf = front.reduce(function (s, it) { return s + W[it.type](it); }, 0) + 0.4 * Math.max(0, front.length - 1);
+      da = along.reduce(function (m, it) { return Math.max(m, D[it.type](it) + (it._out ? 0.15 : 0)); }, 0);
+      df = front.reduce(function (m, it) { return Math.max(m, D[it.type](it)); }, 0);
+      xa = []; var xx = -wa / 2;
+      along.forEach(function (it) { var w = W[it.type](it); xa.push(xx + w / 2); xx += w + 0.3; });
+      fx0 = -wf / 2; cspan = null;
+      along.forEach(function (it, j) { if (paged(it)) { var w = W[it.type](it); cspan = cspan || [1e9, -1e9]; cspan[0] = Math.min(cspan[0], xa[j] - w / 2); cspan[1] = Math.max(cspan[1], xa[j] + w / 2); } });
+    };
+    measure();
+    // A front block (other than a table turned head-on to a screen) does not stand in front of a carrier with a page on it.
+    // It joins the wall row instead, right after the first carrier (between the first two when there are more): out in the
+    // room beside the carriers it would stand level with the camera that shoots their pages, out of their picture
+    if (cspan && front.length && !front.some(headOn) && fx0 < cspan[1] && fx0 + wf > cspan[0]) {
+      var at = along.findIndex(paged) + 1;
+      along = along.slice(0, at).concat(front.map(byWall), along.slice(at));
+      front = [];
+      measure();
+    }
+    var lo = Math.min(-wa / 2, front.length ? fx0 : 0), hi = Math.max(wa / 2, front.length ? fx0 + wf : 0), mid = (lo + hi) / 2;
     stations.push({ items: grounded, air: air, along: along, front: front, wa: wa, wf: wf, da: da, df: df, xa: xa.map(function (v) { return v - mid; }), fx0: fx0 - mid, hw: (hi - lo) / 2 + 0.5 });
   }
   var X = [0];
@@ -1083,21 +1108,48 @@ window.D3SCENE = function (THREE, api) {
     var x, firstWall = null;
     st.air.forEach(function (it) { push(0, 0, 0); var r = B[it.type](it); r.at = [0, 0, 0]; it._r = r; pop(); });   // first: it keeps the sky above clear
     st.along.forEach(function (it, j) {
-      x = st.xa[j]; push(x, 0, ZB); TRACK = new THREE.Box3();
-      var r = B[it.type](it); r.at = [x, 0, ZB]; it._r = r; it._box = TRACK; TRACK = null; if (firstWall == null && slotOf(it) === 'wall') firstWall = x;
+      x = st.xa[j]; push(x, 0, ZB + (it._out || 0)); TRACK = new THREE.Box3();   // _out: a front thing standing by the wall, drawn round its middle
+      var r = B[it.type](it); r.at = [x, 0, ZB + (it._out || 0)]; it._r = r; it._box = TRACK; TRACK = null; it._f = wp(r.focus[0], r.focus[1], r.focus[2]); if (firstWall == null && slotOf(it) === 'wall') firstWall = x;
       pop();
     });
     st.fz = ZB + Math.max(st.front.some(headOn) ? 0.7 : 1.0, st.da + 0.45) + st.df / 2;
     x = st.fx0;
     st.front.forEach(function (it) {
-      var w = W[it.type](it); push(x + w / 2, 0, st.fz);
+      var w = W[it.type](it); push(x + w / 2, 0, st.fz); TRACK = new THREE.Box3();
       var r = B[it.type](it, { wallX: firstWall == null ? null : firstWall - (x + w / 2), wallZ: ZB - st.fz, behind: st.along }); r.at = [x + w / 2, 0, st.fz]; it._r = r;
-      pop(); x += w + 0.4;
+      it._box = TRACK; TRACK = null; it._f = wp(r.focus[0], r.focus[1], r.focus[2]); pop(); x += w + 0.4;
     });
     var main = (st.front[0] || st.along[0])._r;
     lampPos[k] = wp(main.at[0] + main.lamp[0], main.lamp[1], main.at[2] + main.lamp[2]);
     st.depth = st.front.length ? st.fz + st.df / 2 - ZB : st.da;
     pop();
+  });
+
+  // A page on a carrier shows what it is about: the station's own things (not a page's carrier, not what dresses the room: a
+  // plant, a lamp, a bookshelf, a clock, a window) go to the carrier's shot (anchor.js shot.with) as the sphere the item is
+  // framed by (its focus and r), their names to shot.about, and the shot keeps one of them in the picture beside the words.
+  // Words on the floor have their own rule (shot.keep).
+  var DRESS = { plant: 1, lamp: 1, flowers: 1, floor: 1, sky: 1, shelf: 1, clock: 1, window: 1 };
+  var carries = function (it) { return USED[it.name] || USED[it.name + '.L'] || USED[it.name + '.R']; };
+  if (api.surfaces) stations.forEach(function (st) {
+    // a thing counts as its box cut to the room (a dock's truck bay lies past the wall, a tree's crown above the roof line):
+    // [x, y, z, half width, half height], so a low table is not taken for the air above it. A long thing (a conveyor, a
+    // run of racks, a table turned head-on to the screen) counts in pieces about 1.4 m long along its longer side: one
+    // piece of it beside the words shows what it is
+    var things = [], about = [];
+    st.items.forEach(function (it) {
+      if (DRESS[it.type] || carries(it) || !it._f) return;
+      about.push(it.name);
+      var b = it._box;
+      if (!b || b.isEmpty()) { things.push([it._f.x, it._f.y, it._f.z, it._r.r || 1, it._r.r || 1]); return; }
+      var z0 = Math.max(b.min.z, ZB), z1 = Math.min(b.max.z, ZF), y0 = Math.max(0, b.min.y), y1 = Math.min(b.max.y, H);
+      var wx = b.max.x - b.min.x, wz = Math.max(0, z1 - z0), deep = wz > wx, w = Math.max(wx, wz), n = Math.max(1, Math.round(w / 1.4));
+      var ym = (y0 + y1) / 2, hy = Math.max(0.2, (y1 - y0) / 2), xm = (b.min.x + b.max.x) / 2, zm = (z0 + z1) / 2;
+      for (var i = 0; i < n; i++) things.push(deep ? [xm, ym, z0 + (i + 0.5) * w / n, wx / 2, hy] : [b.min.x + (i + 0.5) * w / n, ym, zm, w / n / 2, hy]);
+    });
+    if (things.length) st.items.forEach(function (it) {
+      if (it.type !== 'floor' && carries(it)) [it.name, it.name + '.L', it.name + '.R'].forEach(function (n) { var sf = api.surfaces[n]; if (sf) sf.shot = Object.assign({}, sf.shot, { with: things, about: about }); });
+    });
   });
 
   // ---------- outdoor site: ground, path, back edge, what lies beyond, sky and light ----------
@@ -1280,13 +1332,15 @@ window.D3SCENE = function (THREE, api) {
   // ---------- lights ----------
   var day = MOOD === 'day';
   S.add(new THREE.HemisphereLight(day ? 0xdfe8f4 : 0x4a5677, day ? 0x8a7c6c : 0x1a1714, day ? 1.0 : 0.5));
-  fill = new THREE.PointLight(0xffe6cc, day ? 0.35 : 0.28, 14, 1.2); fill.position.set(CX, 1.7, ZB + 5.2); S.add(fill);
-  spot = new THREE.SpotLight(0xffe4c4, day ? 1.0 : 1.35, 16, 0.95, 0.85, 1.2);
+  // the lamps' colour: warm by default; a room may light cool (F.tint: [key, fill, pools], a machine room's white LEDs)
+  var TINT = F.tint || [0xffe4c4, 0xffe6cc, 0xffb870];
+  fill = new THREE.PointLight(TINT[1], day ? 0.35 : 0.28, 14, 1.2); fill.position.set(CX, 1.7, ZB + 5.2); S.add(fill);
+  spot = new THREE.SpotLight(TINT[0], day ? 1.0 : 1.35, 16, 0.95, 0.85, 1.2);
   spot.castShadow = true; spot.shadow.mapSize.set(2048, 2048); spot.shadow.camera.near = 1; spot.shadow.camera.far = 13;
   spot.shadow.bias = -0.0004; spot.shadow.normalBias = 0.025; spot.shadow.radius = 3;
   S.add(spot); S.add(spot.target);
   var winLight = new THREE.PointLight(day ? 0xdfe8ff : 0x6f8fd8, day ? 0.9 : 0.6, 10, 1.6); winLight.position.set(X_MIN + 1.0, 2.0, CZ - 1); S.add(winLight);
-  pool = [0, 1, 2].map(function () { var l = new THREE.PointLight(0xffb870, 0, 8, 1.6); S.add(l); return l; });
+  pool = [0, 1, 2].map(function () { var l = new THREE.PointLight(TINT[2], 0, 8, 1.6); S.add(l); return l; });
   BOUND = { x0: X_MIN + 0.6, x1: X_MAX - 0.6, y0: 0.5, y1: H - 0.35, z1: ZF - 0.4 };
   }
 

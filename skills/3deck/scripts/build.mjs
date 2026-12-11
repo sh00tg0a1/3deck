@@ -335,8 +335,9 @@ const spaceNames = space => {
         const i = parts.indexOf('people');
         if (i >= 0) parts.splice(i, 1);
       }
-      // "when": { part: [option, default] }, a part that is there only while that option is on (desk person, rack cart)
-      for (const [p, [opt, def]] of Object.entries(meta.when || {})) if (!truthy(get(it, opt, def)) && parts.includes(p)) parts.splice(parts.indexOf(p), 1);
+      // "when": { part: [option, default] }, a part that is there only while that option is on (desk person, rack cart);
+      // [option, default, value]: only while the option has that value (a server row's fans: face "back")
+      for (const [p, [opt, def, val]] of Object.entries(meta.when || {})) { const v = get(it, opt, def); if (!(val === undefined ? truthy(v) : v === val) && parts.includes(p)) parts.splice(parts.indexOf(p), 1); }
       if (truthy(meta.list)) parts.push(...get(it, meta.list, get(meta, 'default', [])));
       // a thing: each named part, an unnamed part that is the only one of its kind (by its type or kit element), the plate
       if (t === 'thing' && Array.isArray(get(it, 'parts'))) {
