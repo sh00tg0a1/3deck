@@ -48,16 +48,23 @@
   var scene = new THREE.Scene();
   scene.background = BG;
   if (look.fog !== 0) scene.fog = new THREE.FogExp2(BG.getHex(), look.fog || 0.0016);
-  var cam = new THREE.PerspectiveCamera(look.fov || 42, 16 / 9, 0.5, 20000);
-  var W = 1, H = 1;
+  // The stage is the frame. The words are laid out on a 1280x720 stage that runtime.js fits into the window (room left on the
+  // sides of a wide window, above and below on a 4:3 one); the camera is fitted the same way: what it sees at FOV0 on a
+  // 16:9 frame lands exactly on the stage, and a window of another shape only shows more of the scene around it. So a
+  // view composed beside its words (and checked by verify at 16:9) is the same picture on every screen.
+  var FOV0 = look.fov || 42, TAN0 = Math.tan(FOV0 * Math.PI / 360);
+  var cam = new THREE.PerspectiveCamera(FOV0, 16 / 9, 0.5, 20000);
+  var W = 1, H = 1, SW = 1;
   var size = function () {
     W = window.innerWidth; H = window.innerHeight;
+    var k = Math.min(W / 1280, H / 720); SW = 1280 * k;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(W, H, false);
     cam.aspect = W / H;
+    cam.fov = Math.min(110, 2 * Math.atan(TAN0 * H / (720 * k)) * 180 / Math.PI);
     cam.updateProjectionMatrix();
     // the view offset is in screen pixels: redo it for the new size, or a still camera keeps the old framing
-    if (cur) cam.setViewOffset(W, H, (0.5 - cur.fx) * W, 0, W, H);
+    if (cur) cam.setViewOffset(W, H, (0.5 - cur.fx) * SW, 0, W, H);
     dirty = true;
   };
 
@@ -94,6 +101,7 @@
   var additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false };
   var api = {
     THREE: THREE, scene: scene, camera: cam, renderer: renderer, cfg: cfg,
+    frame: { fov: FOV0, aspect: 16 / 9 },   // the stage's own frame: framing math works in it, whatever the window's shape
     look: { bg: look.bg || '#04060A', accent: look.accent || '#4FD8FF', accent2: look.accent2 || '#3BE0A0', dim: look.dim || '#8FA3B8' },
     // mark: an optional hint from the config for which landmark this zone gets (each scene documents its own marks)
     zones: (cfg.zones || []).map(function (z, k) { return { index: k, label: z.label || (z.chapters || [])[0] || ('Z' + (k + 1)), chapters: z.chapters || [], slots: 0, mark: z.mark || '' }; }),
@@ -218,12 +226,17 @@
       return;
     }
     a = a || 0.5;
-    var F = Math.max(90, Math.min(220, 0.9 * h + 60)), top = y0 < 170 ? 0 : y0 - F, bot = 720 - y1 < 170 ? 720 : y1 + F, H = bot - top;
-    var v = (top ? ramp('3,6,10', a, 0, y0 - top, true) : ['rgba(3,6,10,' + a.toFixed(3) + ') 0px'])
-      .concat(bot < 720 ? ramp('3,6,10', a, y1 - top, H) : ['rgba(3,6,10,' + a.toFixed(3) + ') ' + H + 'px']);
+    // a band that runs out of a stage edge runs on to the window's edge: on a window of another shape the scene goes on past
+    // the stage, and a shade stopping at the stage's edge would draw a hard line down the picture
+    var k = Math.min(window.innerWidth / 1280, window.innerHeight / 720) || 1;
+    var ex = Math.max(0, (window.innerWidth / k - 1280) / 2) + 2, ey = Math.max(0, (window.innerHeight / k - 720) / 2) + 2;
+    var F = Math.max(90, Math.min(220, 0.9 * h + 60)), tE = y0 < 170, bE = 720 - y1 < 170;
+    var top = tE ? -ey : y0 - F, bot = bE ? 720 + ey : y1 + F, H = bot - top;
+    var v = (tE ? ['rgba(3,6,10,' + a.toFixed(3) + ') 0px'] : ramp('3,6,10', a, 0, y0 - top, true))
+      .concat(bE ? ['rgba(3,6,10,' + a.toFixed(3) + ') ' + H + 'px'] : ramp('3,6,10', a, y1 - top, H));
     var G = Math.max(240, Math.min(520, 0.6 * w)), cx = x0 + w / 2, L, R, m;
-    if (cx < 560 && x0 < 300) { L = 0; R = x1 + 60 + G; m = ['#000 0px'].concat(ramp('0,0,0', 1, x1 + 60, R)); }
-    else if (cx > 720 && x1 > 980) { L = x0 - 60 - G; R = 1280; m = ramp('0,0,0', 1, 0, G, true).concat(['#000 ' + (R - L) + 'px']); }
+    if (cx < 560 && x0 < 300) { L = -ex; R = x1 + 60 + G; m = ['#000 0px'].concat(ramp('0,0,0', 1, x1 + 60 - L, R - L)); }
+    else if (cx > 720 && x1 > 980) { L = x0 - 60 - G; R = 1280 + ex; m = ramp('0,0,0', 1, 0, G, true).concat(['#000 ' + (R - L) + 'px']); }
     else { L = x0 - 60 - G; R = x1 + 60 + G; m = ramp('0,0,0', 1, 0, G, true).concat(ramp('0,0,0', 1, R - L - G, R - L)); }
     m = 'linear-gradient(to right,' + m.join(',') + ')';
     d.style.cssText = 'position:absolute;z-index:-1;pointer-events:none;left:' + L.toFixed(1) + 'px;top:' + top.toFixed(1) + 'px;width:' + (R - L).toFixed(1) +
@@ -259,10 +272,16 @@
         var x = Math.max(0, Math.floor((q.left - cr.left) * sx)), y = Math.max(0, Math.floor(BH - (q.bottom - cr.top) * sy));
         var w = Math.min(BW - x, Math.ceil(q.width * sx)), h = Math.min(BH - y, Math.ceil(q.height * sy));
         if (w < 1 || h < 1) continue;
-        var px = new Uint8Array(w * h * 4), s = 0, c = 0;
+        var px = new Uint8Array(w * h * 4);
         gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        for (var p = 0; p < px.length; p += 16) { s += lum(px[p], px[p + 1], px[p + 2]); c++; }
-        var Lb = c ? s / c : 0;
+        // judged by its brightest stretch, about two letters wide, not by the mean of the line: half a title over a white
+        // machine reads as half a title, however dark the wall under the other half
+        var ns = Math.max(1, Math.round(w / (1.6 * h))), S = [], C = [], si, Lb = 0;
+        for (si = 0; si < ns; si++) { S.push(0); C.push(0); }
+        for (var yy = 0; yy < h; yy += 2) for (var xx = 0; xx < w; xx += 2) {
+          var p = 4 * (yy * w + xx); si = Math.min(ns - 1, Math.floor(xx * ns / w)); S[si] += lum(px[p], px[p + 1], px[p + 2]); C[si]++;
+        }
+        for (si = 0; si < ns; si++) if (C[si]) Lb = Math.max(Lb, S[si] / C[si]);
         if (Lb > T) need = Math.max(need, T <= 0 ? 1 : 1 - T / Lb);
       }
     }
@@ -284,6 +303,7 @@
   shadeAll();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(shadeAll);
   window.addEventListener('load', shadeAll);
+  window.addEventListener('resize', shadeAll);   // its bands run to the window's edge
 
   var prog = 1;   // travel progress 0..1, for anchors (anchor.js)
   var anchorView = window.D3ANCHOR ? window.D3ANCHOR(api) : null;   // adds api.surface / api.onFrame, marks at[k].surface
@@ -576,8 +596,8 @@
     cam.position.set(s.x + s.d * Math.cos(pr) * Math.sin(yr), s.y + s.d * Math.sin(pr), s.z + s.d * Math.cos(pr) * Math.cos(yr));
     PV.set(s.x, s.y, s.z);
     cam.lookAt(PV);
-    // shift the picture so the target lands at fx across the screen
-    cam.setViewOffset(W, H, (0.5 - s.fx) * W, 0, W, H);
+    // shift the picture so the target lands at fx across the stage
+    cam.setViewOffset(W, H, (0.5 - s.fx) * SW, 0, W, H);
     cur = s;
   };
 
@@ -890,7 +910,8 @@
     // freeze the camera part-way between two slides' views (t: 0..1), for filmstrips
     seek: function (from, to, t) {
       var a = norm(S.view(at[from])), b = norm(S.view(at[to]));
-      var path = S.travel ? function (x, y, u) { return S.travel(x, y, u, travel) || travel(x, y, u); } : travel;
+      // the same path a page turn plays (pathOf: a scene's travel, its ends blended onto the views), so a check sees what plays
+      var path = pathOf();
       // a move too far to fly dissolves when played (see goTo): the camera jumps and never shows the space between, so the
       // frozen frame jumps too; a check that sampled the flight would judge a path nobody sees
       if (from !== to && moveDur(a, b).dur == null) path = disPath;

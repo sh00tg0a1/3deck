@@ -2,7 +2,7 @@
 // 3deck verify: open a built deck in Chrome and check it before anyone sees it.
 //
 // usage: node verify.mjs <built.html> --source <flat deck.html> [--out <dir>] [--headed] [--shots-only] [--all]
-//                        [--dpr N] [--skip calm,depth,clear,frame,contrast,path,comfort,place,read,carrier,sync,focus]
+//                        [--dpr N] [--skip calm,depth,clear,frame,contrast,bleed,path,comfort,place,read,carrier,sync,focus]
 //
 // Checks (each prints PASS/FAIL; exit code 1 if any fails):
 //   text      every slide's words equal the flat deck's (after the config's renumber pairs)
@@ -17,6 +17,8 @@
 //   frame     every slide shows a world: the scene's things stand at least ~a third of the frame's height, not a thin strip
 //   contrast  words with no card under them (cover, end, bare titles, words on the ground or in the sky) stand clear of the
 //             scene behind them (3:1 for large type, 4.5:1 for smaller lines on the ground or sky)
+//   bleed     on a 21:9 and a 4:3 window the scene runs on past the stage with no line drawn at the stage's edge (a shade or
+//             a plate cut off there), and no words stand outside the stage
 //   path      camera moves between zones stay continuous: no flat/dark frame, no jump in average colour
 //   comfort   every page turn's camera move stays under the comfort limits (turn rate, travel, subject swing); long moves
 //             dissolve, and at most 60% of the page turns may (unless the scene says cuts: true)
@@ -46,7 +48,7 @@ const shotsOnly = argv.includes('--shots-only');
 const dpr = Math.max(1, +opt('--dpr', 1) || 1);    // device pixel ratio; 2 shows what a Retina GPU draws
 const skip = new Set(String(opt('--skip', '')).split(',').map(x => x.trim()).filter(Boolean));
 const only = opt('--only') ? String(opt('--only')).split(',').map(x => x.trim()) : null;   // just these visual checks, for iterating
-const VISUAL = ['calm', 'depth', 'clear', 'frame', 'contrast', 'path', 'comfort', 'place', 'read', 'carrier', 'sync', 'focus'];
+const VISUAL = ['calm', 'depth', 'clear', 'frame', 'contrast', 'bleed', 'path', 'comfort', 'place', 'read', 'carrier', 'sync', 'focus'];
 const byOnly = new Set(); if (only) for (const n of VISUAL) if (!only.includes(n)) { skip.add(n); byOnly.add(n); }
 const allShots = argv.includes('--all');   // screenshot every slide, not just the first page of each zone
 fs.mkdirSync(out, { recursive: true });
@@ -195,6 +197,8 @@ const T = {
   carrierSpan: 0.5,    // carrier: ...and reaches down at least this share of its height (else: a strip of words on a bare board)
   contrast: 3,         // contrast: the cover's and the end's words against the scene behind them (WCAG ratio, large text)
   contrastBody: 4.5,   // contrast: a smaller line (under 29 px high: 24 px type) on the ground or in the sky (WCAG ratio, body text)
+  bleedStep: 10,       // bleed: a step this big (0..255) across the stage's edge, flat on both sides, is a drawn line...
+  bleedRows: 0.4,      // bleed: ...when it runs along at least this share of that edge
   flatAbs: 1.5,        // path: luminance std-dev under this is flat whatever the ends look like
   flatRel: 0.35,       // path: ...or a sample whose std-dev is under this fraction of the flatter end view's
   flatBand: 0.70,      // path: ...or >70% of cells within +-flatBandW of one value, and 25 points more than either end
@@ -334,7 +338,7 @@ const regionOf2 = (cx, cy) => REG[Math.min(2, Math.max(0, Math.floor(cy * 3)))][
 
 // clear: after revealing every build step, the subject's rectangle must not sit under text
 // contrast: the cover, the end and a page's own title (h1/h2 not on a carrier) stand on the scene with no card. For each line of those words, the letters' colour
-// against the mean of what is behind them (the shade stage.js lays under them included, the letters themselves hidden);
+// against what is behind them, stretch by stretch about two letters wide (the shade stage.js lays under them included, the letters themselves hidden);
 // the worst line per slide must reach T.contrast. Text shadows are not counted: they help, they are not a floor.
 async function contrastCheck(meta) {
   const t0 = Date.now(), bad = [], rows = [], W = 320, H = 180;
@@ -377,15 +381,23 @@ async function contrastCheck(meta) {
     const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
     let worst = null;
     for (const l of lines) {
-      let s = 0, n = 0;
-      for (let y = Math.floor(l.y0 * H); y <= Math.min(H - 1, Math.floor(l.y1 * H)); y++)
-        for (let x = Math.floor(l.x0 * W); x <= Math.min(W - 1, Math.floor(l.x1 * W)); x++) {
-          const j = 3 * (y * W + x); s += 0.2126 * lin(rgb[j]) + 0.7152 * lin(rgb[j + 1]) + 0.0722 * lin(rgb[j + 2]); n++;
+      // a line is judged by its worst stretch, about two letters wide, not by its mean: half a title over a white machine
+      // reads as half a title, however dark the wall under the other half
+      const ya = Math.floor(l.y0 * H), yb = Math.min(H - 1, Math.floor(l.y1 * H)), xa = Math.floor(l.x0 * W), xb = Math.min(W - 1, Math.floor(l.x1 * W));
+      if (yb < ya || xb < xa) continue;
+      const ns = Math.max(1, Math.round((xb - xa + 1) / (1.6 * (yb - ya + 1)))), S = new Array(ns).fill(0), N = new Array(ns).fill(0);
+      for (let y = ya; y <= yb; y++)
+        for (let x = xa; x <= xb; x++) {
+          const j = 3 * (y * W + x), si = Math.min(ns - 1, Math.floor((x - xa) * ns / (xb - xa + 1)));
+          S[si] += 0.2126 * lin(rgb[j]) + 0.7152 * lin(rgb[j + 1]) + 0.0722 * lin(rgb[j + 2]); N[si]++;
         }
-      if (!n) continue;
       // words on the ground or in the sky are body text as often as titles: a line under T.bigLine px high needs the body ratio
-      const B = s / n, ratio = (Math.max(B, l.L) + 0.05) / (Math.min(B, l.L) + 0.05), want = l.bare && !l.big ? T.contrastBody : T.contrast;
-      if (!worst || ratio / want < worst.ratio / worst.want) worst = { ratio, want, t: l.t, bare: l.bare };
+      const want = l.bare && !l.big ? T.contrastBody : T.contrast;
+      for (let si = 0; si < ns; si++) {
+        if (!N[si]) continue;
+        const B = S[si] / N[si], ratio = (Math.max(B, l.L) + 0.05) / (Math.min(B, l.L) + 0.05);
+        if (!worst || ratio / want < worst.ratio / worst.want) worst = { ratio, want, t: l.t, bare: l.bare };
+      }
     }
     if (!worst) continue;
     rows.push(`${k + 1}:${worst.ratio.toFixed(1)}`);
@@ -438,8 +450,9 @@ async function clearCheck(meta) {
 // 3x3 neighbourhood) or its colour stands off the frame's most common colour (the background, the sky, a bare floor). Connected
 // patches of such cells that are big enough to be a thing (not a star or a speck) are kept, and the height they span together is
 // how tall the scene stands in the frame. A line of small objects far off, or a horizon with nothing near, stays a thin strip.
-// Words printed on the floor or the ground are paint on it, a thing in the place like a board or a screen: the face they lie on
-// counts as scene, though the shot hides the words and the bare ground under them looks empty.
+// Words printed on the floor or the ground are paint on it, and words written across the sky stand over the place: either is a
+// thing in the place like a board or a screen, so the face they lie on counts as scene, though the shot hides the words and the
+// bare ground or sky under them looks empty.
 async function frameCheck(meta) {
   const t0 = Date.now(), W = 160, H = 90, n = W * H, bad = [], rows = [];
   await js(HELP); await js('__v.noAnim(true)');
@@ -450,7 +463,7 @@ async function frameCheck(meta) {
     const rgb = await gridOf(W, H);
     await js('__v.hide(false)');
     const lum = lumOf(rgb);
-    const marks = await js(`(window.__3deckAnchor && __3deckAnchor.items ? __3deckAnchor.items() : []).filter(i => i.k === ${k} && i.info && i.info.alpha > 0.5 && i.info.face && !i.info.behind && /d3-skin-floor/.test(i.el.className))
+    const marks = await js(`(window.__3deckAnchor && __3deckAnchor.items ? __3deckAnchor.items() : []).filter(i => i.k === ${k} && i.info && i.info.alpha > 0.5 && i.info.face && !i.info.behind && /d3-skin-(floor|sky)/.test(i.el.className))
       .map(i => { const q = i.info.face, xs = [q[0], q[2], q[4], q[6]], ys = [q[1], q[3], q[5], q[7]]; return [Math.min(...xs) / innerWidth, Math.min(...ys) / innerHeight, Math.max(...xs) / innerWidth, Math.max(...ys) / innerHeight]; })`) || [];
     // the most common colour: 8 levels a channel, the fullest bin's mean
     const bins = new Map(); for (let i = 0; i < n; i++) { const key = (rgb[3 * i] >> 5) * 64 + (rgb[3 * i + 1] >> 5) * 8 + (rgb[3 * i + 2] >> 5); const b = bins.get(key) || [0, 0, 0, 0]; b[0]++; b[1] += rgb[3 * i]; b[2] += rgb[3 * i + 1]; b[3] += rgb[3 * i + 2]; bins.set(key, b); }
@@ -511,6 +524,70 @@ async function pathCheck(meta, moves) {
   check('path', !bad.length, bad.length ? bad.join(' | ') : `${moves.length} moves, ${samples} samples, all continuous`, Date.now() - t0);
 }
 
+// bleed: the stage (1280x720, where the words are laid out) is fitted into the window; on a window of another shape the camera
+// shows more of the scene round it (stage.js). Nothing drawn for the stage may stop at its edge: a shade, a plate or a tint
+// cut off there draws a hard line down (or across) the picture. On a 21:9 and a 4:3 window, every slide at rest: along each
+// stage edge, the picture just outside and just inside is compared; a step of T.bleedStep or more that is flat on both sides
+// and runs along T.bleedRows of the edge fails. Words (not the engine's own) outside the stage fail too.
+async function bleedCheck(meta) {
+  const t0 = Date.now(), bad = [], sizes = [[1920, 820, '21:9'], [1024, 768, '4:3']];
+  await js(HELP);
+  for (const [vw, vh, name] of sizes) {
+    await send('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: 1, mobile: false });
+    await settle(500);
+    const gw = Math.round(vw / 4), gh = Math.round(vh / 4);
+    for (let k = 0; k < meta.n; k++) {
+      await js(`__3deck.seek(${k}, ${k}, 1); deck.go(${k}); (() => { const sl = deck.slides[${k}]; while (sl._s < sl._max) deck.next(); })()`);
+      await settle(400);
+      await js(`Promise.all(deck.slides[${k}].getAnimations({ subtree: true }).filter(a => isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished.catch(() => 0)))`);
+      await sleep(150);
+      const info = await js(`(() => {
+        const r = document.getElementById('stage').getBoundingClientRect(), out = [], rg = document.createRange();
+        for (let tw = document.createTreeWalker(deck.slides[${k}], NodeFilter.SHOW_TEXT), n; (n = tw.nextNode());) {
+          if (!n.nodeValue.trim() || n.parentElement.closest('[data-3deck]')) continue;
+          const cs = getComputedStyle(n.parentElement); if (cs.visibility === 'hidden' || +cs.opacity < 0.05) continue;
+          rg.selectNodeContents(n);
+          for (const q of rg.getClientRects()) if (q.width > 2 && (q.left < r.left - 4 || q.right > r.right + 4 || q.top < r.top - 4 || q.bottom > r.bottom + 4)) { out.push(n.nodeValue.trim().slice(0, 16)); break; }
+        }
+        return { l: r.left, r: r.right, t: r.top, b: r.bottom, out };
+      })()`);
+      if (info.out.length) bad.push(`${name} slide ${k + 1}: words outside the stage ("${info.out[0]}")`);
+      const L0 = lumOf(await gridOf(gw, gh));
+      // one stage edge: e = its position in grid cells, vertical (a side) or not (top or bottom); a run of cells along it
+      const edge = (L, e, vertical, from, to, side) => {
+        const at = (x, y) => L[Math.max(0, Math.min(gh - 1, y)) * gw + Math.max(0, Math.min(gw - 1, x))];
+        const c = Math.round(e), o = side, rows = [];
+        if (vertical ? (c < 4 || c > gw - 5) : (c < 4 || c > gh - 5)) return 0;
+        for (let i = Math.ceil(from); i <= Math.floor(to); i++) {
+          const p = d => vertical ? at(c + d, i) : at(i, c + d);
+          const a1 = p(-2 * o), a2 = p(-4 * o), b1 = p(2 * o), b2 = p(4 * o);
+          rows.push(Math.abs(a1 - b1) >= T.bleedStep && Math.abs(a1 - a2) < T.bleedStep / 2.5 && Math.abs(b1 - b2) < T.bleedStep / 2.5 ? Math.sign(b1 - a1) : 0);
+        }
+        const up = rows.filter(v => v > 0).length, dn = rows.filter(v => v < 0).length;
+        return rows.length ? Math.max(up, dn) / rows.length : 0;
+      };
+      const g = 0.25, ys = [info.t * g, info.b * g], xs = [info.l * g, info.r * g];
+      const sides = [];
+      if (info.l > 8) sides.push(['left', xs[0], true, ys, 1], ['right', xs[1], true, ys, -1]);
+      if (info.t > 8) sides.push(['top', ys[0], false, xs, 1], ['bottom', ys[1], false, xs, -1]);
+      let hits = sides.filter(([, e, v, r, o]) => edge(L0, e, v, r[0], r[1], o) >= T.bleedRows);
+      // a line that is there in the 3D picture alone is the scene's own (a building's edge that happens to fall on the stage's)
+      if (hits.length) {
+        await js('__v.hide(true)'); await sleep(60);
+        const L3 = lumOf(await gridOf(gw, gh));
+        await js('__v.hide(false)');
+        hits = hits.filter(([, e, v, r, o]) => edge(L3, e, v, r[0], r[1], o) < T.bleedRows / 2);
+      }
+      hits = hits.map(h => h[0]);
+      if (hits.length) bad.push(`${name} slide ${k + 1}: a line is drawn along the stage's ${hits.join(' and ')} edge (something sized to the stage, a shade or a plate, stops there instead of running on to the window's edge)`);
+    }
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: dpr, mobile: false });
+  await settle(500);
+  await js('__3deck.release()');
+  check('bleed', !bad.length, bad.length ? bad.join(' | ') : `on 21:9 and 4:3 windows the scene runs on past the stage with no line at its edge, and every word stays on the stage (${meta.n} slides each)`, Date.now() - t0);
+}
+
 async function visual(meta, film) {
   const at = meta.at || [];
   const skipped = n => skip.has(n) ? (check(n, 'skip', byOnly.has(n) ? 'not asked for by --only' : 'left out by --skip'), true) : false;
@@ -522,6 +599,7 @@ async function visual(meta, film) {
   if (!skipped('clear')) await clearCheck(meta);
   if (!skipped('frame')) await frameCheck(meta);
   if (!skipped('contrast')) await contrastCheck(meta);
+  if (!skipped('bleed')) await bleedCheck(meta);
   if (!skipped('path')) {
     const seq = [0, ...zoneFirst, meta.n - 1].filter((k, i, a) => a.indexOf(k) === i);
     const moves = []; for (let i = 0; i + 1 < seq.length; i++) moves.push([seq[i], seq[i + 1]]);

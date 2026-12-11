@@ -42,7 +42,7 @@ This is the whole scene of the retrospective demo (`demo/interior`): a night-tim
 
 | Field | Values |
 | --- | --- |
-| `room` | Indoors: `meeting` (charcoal walls, walnut slats, dark floor, linear pendants, a thin LED line), `studio` (plaster, oak floor, warm lamps), `office` (pale walls, light oak), `factory` (a hall 5 m high: block walls, a concrete floor with yellow walkway lines, steel roof trusses, high-bay lamps, steel columns between the stations, a roller door at the near end). Outdoors: `garden` (lawn, gravel path, timber fence, hedge and trees behind), `park` (lawn, paved path, clipped hedge, a row of trees), `street` (paving, shop fronts and facades, the kerb and the road). Default `meeting` |
+| `room` | Indoors: `meeting` (charcoal walls, walnut slats, dark floor, linear pendants, a thin LED line), `studio` (plaster, oak floor, warm lamps), `office` (pale walls, light oak), `factory` (a hall 5 m high: block walls, a concrete floor with yellow walkway lines, steel roof trusses, high-bay lamps, steel columns between the stations, a roller door at the near end). Outdoors: `garden` (lawn, gravel path, timber fence, hedge and trees behind), `park` (lawn, paved path, clipped hedge, a row of trees), `street` (paving, shop fronts and facades, the kerb and the road). A lab, a clinic or a control room has no room of its own: take `office` (pale and clean) and build the instruments as `thing` items (`references/compose.md`). Default `meeting` |
 | `light` | `night`, `dusk`, `day`. Indoors: what the windows show, the room lit by its lamps. Outdoors: the sky and the sun; at night the moon, lit windows and warm lamps near the stations. Default `night` |
 | `stations` | Exactly one per zone, in zone order: station 0 is zone 0. Each is `{ "items": [ ... ] }` |
 | item `type` | One of the items below |
@@ -165,7 +165,7 @@ Show the user the result as a table (station, items, what each page sits on) bef
 - **Tables.** A table at a station that also has a screen or board turns its head to that wall, the way meeting rooms are laid out. People sit along its sides and nobody blocks the screen. On its own, a table runs along the wall.
 - **Camera.**
   - A page on a carrier is shot in its surroundings, from a side where nothing stands in front, nothing is close to the lens, and no other carrier is cut in half by the frame edge.
-  - Words on the floor are shot square on from their foot, looking down at about 50 degrees, with the station beyond them in the upper part of the frame. Words in the sky are shot from eye height on the path, looking up, with the treetops along the bottom of the frame.
+  - Words on the floor are shot square on from their foot, looking down at about 50 degrees, with the station beyond them in the upper part of the frame. The tallest thing standing behind the words (an instrument, a machine; not a plant or what hangs on the wall) stays whole in the frame up to 1.6 m: the camera tips up and, if the words would leave the bottom, stands back a little. Words in the sky are shot from eye height on the path, looking up, with the treetops along the bottom of the frame.
   - A page of callouts is framed on its points, nearly face on for the wall and three-quarter from above for a table.
   - Any other page shows its station, with the subject right of centre.
   - The cover looks into the room past the first station; the end looks back from the last.

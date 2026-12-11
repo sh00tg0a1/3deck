@@ -107,7 +107,7 @@ It returns a `THREE.Group` standing on y = 0 with its front toward +Z, and regis
 ## Checks
 
 - `build.mjs` stops on an unknown body, part type, face or kit element, on an `at` outside 0–1 and on a part name used twice. Each message lists what is allowed.
-- It notes a plate whose words are not in the deck.
+- It warns when a plate's words are not in the deck; the deck still builds.
 - The engine notes, in verify's engine notes, a part that overlaps another, finds no clear spot, or is bigger than its face.
 - Fix these in the description. The camera and the callouts follow the points by themselves.
 

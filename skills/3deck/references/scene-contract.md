@@ -68,6 +68,8 @@ When a scene has several landmark types, let the config pick them per zone with 
 - Content text sits on the left and in the middle, so put the subject at `fx ≈ 0.70–0.76`.
 - The cover title is on the left, so put the cover's subject on the right.
 
+Compose every view for a 16:9 frame at `look.fov` (`api.frame` is `{ fov, aspect: 16/9 }`): that frame is the stage, where the words are, and `fx` is across the stage. On a window of another shape (21:9, 4:3) the engine shows the same picture on the stage and more of the scene round it, so a view composed beside its words stays composed on every screen. Do not read `window.innerWidth` or the camera's `aspect` to frame a view.
+
 ### `subject`: what the page is about (optional)
 
 `view(at)` may also return `subject: { x, y, z, r }`: the world-space centre and radius of the thing this slide is about (the lighthouse, the panels, the door). It is not a camera field. The engine keeps it with the current view and projects it with the camera, including the `fx` offset, into a screen rectangle (`__3deck.subject()`, CSS pixels).
@@ -260,7 +262,7 @@ if (api.surface) api.surface('painting', mesh, { w: 3.8, h: 2.8, kind: 'frame', 
 | `reveal(t)` | Optional. The surface's own animation, `t` from 0 (closed) to 1 (shown). The engine drives it by travel progress: it opens over the last two thirds of the move onto the slide and closes over the first part of the move off it. The content appears once `t` is high, so a cover that has not opened hides nothing |
 | `offset` | Optional `[dx, dy, dz]` in world units: nudges the look-at point of the engine's own shot (the surface stays where it is; the content stays on it) |
 | `shade` | Optional `true`: the words are painted straight on a mid-tone ground (a lawn), and the engine sets them on a slate slab with a hairline edge so light letters stay legible (`verify contrast`). The space's `floor` on a lawn sets it |
-| `shot` | Optional `{ fill, yaw, pitch, eye, fx }`, each optional: how the engine shoots this surface. `fill` is the share of the frame it fills (default 0.5), `yaw` the angle off its face in degrees (default: the engine tries ±12, ±6 and 0), `pitch` degrees added to the face's own (default 3), `eye` a camera height in world units instead of `pitch` (for a billboard you look up at), `fx` where its centre sits across the screen |
+| `shot` | Optional `{ fill, yaw, pitch, eye, fx, keep }`, each optional: how the engine shoots this surface. `fill` is the share of the frame it fills (default 0.5), `yaw` the angle off its face in degrees (default: the engine tries ±12, ±6 and 0), `pitch` degrees added to the face's own (default 3), `eye` a camera height in world units instead of `pitch` (for a billboard you look up at), `fx` where its centre sits across the screen, `keep` for words lying on the floor: a world point `[x, y, z]` (the top of the thing standing behind them) that stays in the frame (`space` sets it) |
 
 Two surfaces named `<name>.L` and `<name>.R` (the kit's book does this) also make `<name>` available as the whole spread, in the plane of the right page.
 

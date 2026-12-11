@@ -239,7 +239,10 @@ window.D3SCENE = function (THREE, api) {
     m.premultiply(FM);
     parts[mat].push({ g: geo, m: m, c: cc(color) });
     foot(mat, geo, m);
+    if (TRACK) { if (!geo.boundingBox) geo.computeBoundingBox(); TRACK.union(_tb.copy(geo.boundingBox).applyMatrix4(m)); }
   };
+  // the room a station's things take (world box), while one is built: floor words in front of them keep them in the shot
+  var TRACK = null, _tb = new THREE.Box3();
   // contact shadows (kit.contact): every part that stands on the ground, the room's own furniture and kit elements alike
   var CONTACT = [], NOFOOT = { floor: 1, grass: 1, gravel: 1, paving: 1, soil: 1, glow: 1, glass: 1, ceil: 1 }, _cb = new THREE.Box3();
   var foot = function (mat, geo, m) {
@@ -312,6 +315,7 @@ window.D3SCENE = function (THREE, api) {
         CONTACT.push({ x: g.position.x + lx * cy + lz * sy, z: g.position.z - lx * sy + lz * cy, w: f[2] - f[0], d: f[3] - f[1], h: f[4], yaw: g.rotation.y });
       });
     }
+    if (TRACK) TRACK.union(_tb.setFromObject(g));
     S.add(g); return g;
   };
   var pt = function (name, x, y, z, r) { if (api.point) api.point(name, wp(x, y, z), { r: r || 0.4 }); };
@@ -986,8 +990,16 @@ window.D3SCENE = function (THREE, api) {
   // and in any light.
   W.floor = function (o) { return (o.w || 3.2) + 0.3; };
   D.floor = function (o) { return (o.d || (o.w || 3.2) * 0.6); };
-  B.floor = function (o) {
+  B.floor = function (o, at) {
     var w = o.w || 3.2, d = D.floor(o), carrier = !!USED[o.name], lawn = OUT && F.groundTex === 'grass';
+    // the tallest thing of human size standing behind the words (an analyser, a centrifuge, a fridge; not a plant, not what
+    // hangs on the wall, not a rack or a dock door, which are the building), up to 1.6 m: the shot keeps its top in the picture,
+    // so the page shows what it is about (anchor.js shot.keep)
+    var xa = wp(-w / 2, 0, 0).x, xb = wp(w / 2, 0, 0).x, keep = null, top = 0.3;
+    ((at && at.behind) || []).forEach(function (it) {
+      var b = it._box; if (!b || b.isEmpty() || it.type === 'plant' || b.min.y > 0.1 || b.max.y > 2.1 || b.max.y <= top || b.max.x < Math.min(xa, xb) - 0.2 || b.min.x > Math.max(xa, xb) + 0.2) return;
+      top = b.max.y; keep = [Math.min(Math.max((b.min.x + b.max.x) / 2, Math.min(xa, xb)), Math.max(xa, xb)), Math.min(b.max.y, 1.6), b.min.z];
+    });
     if (!lawn) {
       box('paint', OUT ? '#2c2f33' : '#141619', w, 0.008, d, 0, 0.004, 0, 0, 0.002);
       var lc = OUT ? '#e8e2d2' : F.cove, t = 0.014;
@@ -996,7 +1008,7 @@ window.D3SCENE = function (THREE, api) {
     }
     if (carrier && api.surface) {
       var an = anchorAt(0, 0.014, 0); an.rotation.order = 'YXZ'; an.rotation.set(-PI / 2, FY, 0);
-      api.surface(o.name, an, { w: w - 0.2, h: d - 0.2, kind: 'floor', tone: 'dark', shade: lawn, shot: { fill: 0.45, max: 0.68 } });   // the whole inlay stays in the picture
+      api.surface(o.name, an, { w: w - 0.2, h: d - 0.2, kind: 'floor', tone: 'dark', shade: lawn, shot: { fill: 0.45, max: 0.68, keep: keep } });   // the whole inlay stays in the picture
     } else if (!lawn) box('glow', F.cove || '#8FB4E8', w * 0.5, 0.004, 0.02, 0, 0.01, 0, 0, 0.001);
     pt(o.name, 0, 0.02, 0, Math.max(w, d) * 0.5);
     return { focus: [0, 0.1, 0], r: Math.max(w, d) * 0.6, lamp: [0, 2.6, 0.6] };
@@ -1071,15 +1083,15 @@ window.D3SCENE = function (THREE, api) {
     var x, firstWall = null;
     st.air.forEach(function (it) { push(0, 0, 0); var r = B[it.type](it); r.at = [0, 0, 0]; it._r = r; pop(); });   // first: it keeps the sky above clear
     st.along.forEach(function (it, j) {
-      x = st.xa[j]; push(x, 0, ZB);
-      var r = B[it.type](it); r.at = [x, 0, ZB]; it._r = r; if (firstWall == null && slotOf(it) === 'wall') firstWall = x;
+      x = st.xa[j]; push(x, 0, ZB); TRACK = new THREE.Box3();
+      var r = B[it.type](it); r.at = [x, 0, ZB]; it._r = r; it._box = TRACK; TRACK = null; if (firstWall == null && slotOf(it) === 'wall') firstWall = x;
       pop();
     });
     st.fz = ZB + Math.max(st.front.some(headOn) ? 0.7 : 1.0, st.da + 0.45) + st.df / 2;
     x = st.fx0;
     st.front.forEach(function (it) {
       var w = W[it.type](it); push(x + w / 2, 0, st.fz);
-      var r = B[it.type](it, { wallX: firstWall == null ? null : firstWall - (x + w / 2), wallZ: ZB - st.fz }); r.at = [x + w / 2, 0, st.fz]; it._r = r;
+      var r = B[it.type](it, { wallX: firstWall == null ? null : firstWall - (x + w / 2), wallZ: ZB - st.fz, behind: st.along }); r.at = [x + w / 2, 0, st.fz]; it._r = r;
       pop(); x += w + 0.4;
     });
     var main = (st.front[0] || st.along[0])._r;
@@ -1328,8 +1340,13 @@ window.D3SCENE = function (THREE, api) {
     var e = smooth(t), g = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     var yb = b.yaw; while (yb - a.yaw > 180) yb -= 360; while (yb - a.yaw < -180) yb += 360;
     var d = Math.exp(Math.log(a.d) + (Math.log(b.d) - Math.log(a.d)) * e) + Math.sin(PI * e) * Math.min(g * 0.16, 2.4);
-    return fit({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, z: a.z + (b.z - a.z) * e, d: d,
-      yaw: a.yaw + (yb - a.yaw) * e, pitch: a.pitch + (b.pitch - a.pitch) * e, fx: a.fx + (b.fx - a.fx) * e });
+    var s = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, z: a.z + (b.z - a.z) * e, d: d,
+      yaw: a.yaw + (yb - a.yaw) * e, pitch: a.pitch + (b.pitch - a.pitch) * e, fx: a.fx + (b.fx - a.fx) * e };
+    // the room's walls pull the camera in on the way; the two ends are the pages' own views (a carrier's shot may stand a
+    // little past the box), so the pull fades out toward them and the move lands exactly on its view
+    var f = fit(s), w = Math.min(1, 4 * e * (1 - e) * 1.5);
+    s.d += (f.d - s.d) * w;
+    return s;
   };
 
   var tick = function (dt, time, cam) {

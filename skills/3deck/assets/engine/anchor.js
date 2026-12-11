@@ -33,8 +33,9 @@
   // A carrier page is shot in its surroundings, not as a full-frame close-up: the surface fills CTX.fill of the frame (more
   // only when the smallest text would come out under GOAL px, up to CTX.max), seen CTX.yaw degrees off its face and a little
   // off centre so the world beside it shows. The side and distance are chosen so nothing opaque stands between the face and
-  // the camera. api.surface(name, obj, {shot: {fill, max, yaw, pitch, eye, fx, below}}) overrides any of these for one surface
-  // (max: the most of the frame it may take to make small text read; below: words in the sky sit this share of their height above the aim).
+  // the camera. api.surface(name, obj, {shot: {fill, max, yaw, pitch, eye, fx, below, keep}}) overrides any of these for one surface
+  // (max: the most of the frame it may take to make small text read; below: words in the sky sit this share of their height above the aim;
+  // keep: words on the floor keep this world point, the top of the thing behind them, in the frame).
   var CTX = { fill: 0.5, max: 0.8, yaw: 12, pitch: 3, fx: 0.06 };
   var GOAL = 16;
   var FACEMAX = 0.45;    // a carrier shot that comes closer than wished keeps its face under this share of the frame
@@ -106,7 +107,10 @@
     var warn = function (key, msg) { if (!warned[key]) { warned[key] = 1; console.warn('[3deck] ' + msg); } };
     var V3 = THREE.Vector3;
     var ZERO = new V3(), UP = new V3(0, 1, 0);
-    var tanH = function () { return Math.tan(cam.fov * Math.PI / 360); };
+    // framing works in the stage's own frame (stage.js api.frame: the 16:9 frustum the camera maps onto the stage), not the
+    // window's: a 4:3 or 21:9 window shows the same shot with more scene around it, so shots are worked out once for all
+    var FR = api.frame || { fov: cam.fov, aspect: 16 / 9 }, TANF = Math.tan(FR.fov * Math.PI / 360);
+    var tanH = function () { return TANF; };
     var still = function () { return root.classList.contains('d3-still') || (reduceMQ && reduceMQ.matches); };
 
     // ---------- scene API ----------
@@ -412,7 +416,7 @@
     };
     // the settled size of the smallest text, on a 720 px high screen, for content gk world units per element px at most
     var settle = function (it, gk) {
-      var aspect = window.innerWidth / window.innerHeight, ppu1 = 720 / (2 * distFor(it.sz, aspect, 1) * tanH()), fs = it.fore || 1;
+      var ppu1 = 720 / (2 * distFor(it.sz, FR.aspect, 1) * tanH()), fs = it.fore || 1;
       it.fill = pickFill(it, it.minFont * gk * ppu1 * fs);
       var ppu = ppu1 * it.fill;
       it.kcap = CAP / ppu;
@@ -438,6 +442,18 @@
       var m = measure(el, best, spread);
       it.ext = { x0: m.x0 - pad, y0: m.y0 - pad, ex: m.x1 - m.x0 + 2 * pad, ey: m.y1 - m.y0 + 2 * pad };
       it.eff = effOf(it);
+    };
+    // A spread reads as a book: the text never breaks inside a paragraph, and a short page puts its title on the left page
+    // and the words on the right. Both layouts are fitted; the one whose smallest text comes out larger stays.
+    var fitSpread = function (it, s) {
+      var el = it.el, h = s.parts && el.querySelector('h1, h2, h3, h4');
+      el.classList.remove('d3-split');
+      fitRun(it, s);
+      if (!h || !(h.nextElementSibling || h.parentNode !== el && h.parentNode.nextElementSibling)) return;
+      var a = { ext: it.ext, eff: it.eff, fill: it.fill, kcap: it.kcap };
+      h.classList.add('d3-turn'); el.classList.add('d3-split');
+      fitRun(it, s);
+      if (!(it.eff > a.eff * 1.04)) { el.classList.remove('d3-split'); fitRun(it, s); }
     };
     // the share of the open face the fitted content covers
     var fillOf = function (it) {
@@ -492,14 +508,14 @@
         it.eff = settle(it, Math.min(it.sz.ww * (1 - 2 * MARGIN) / (el.offsetWidth + 2 * it.pad || 1), it.sz.hw * (1 - 2 * MARGIN) / (el.offsetHeight + 2 * it.pad || 1)));
       } else {
         el.classList.add('d3-fit');
-        fitRun(it, it.s0);
+        fitSpread(it, it.s0);
         var name = it.s0.name, base = name.replace(/\.[LR]$/, '');
         if (it.eff < PROMOTE && base !== name && !it.s0.parts) {
           var sp = spreadOf(base);
           if (sp) {
             var was = it.eff;
-            fitRun(it, sp);
-            if (it.eff < was * 1.25) fitRun(it, it.s0);
+            fitSpread(it, sp);
+            if (it.eff < was * 1.25) fitSpread(it, it.s0);
             else it.promoted = true;
           }
         }
@@ -549,7 +565,7 @@
     var ncF = new V3(), ncR = new V3(), ncU = new V3(), ncD = new V3(), UPY = new V3(0, 1, 0), NCX = [-0.97, -0.66, -0.33, 0, 0.33, 0.66, 0.97], NCY = [-0.95, -0.7, -0.4, 0.2, 0.95];
     var nearClutter = function (cp, target, d, aspect, skip) {
       ncF.copy(target).sub(cp).normalize(); ncR.crossVectors(ncF, UPY).normalize(); ncU.crossVectors(ncR, ncF);
-      var th = Math.tan(cam.fov * Math.PI / 360), tw = th * aspect, lim = Math.min(3.2, d * 0.8), hit = 0, tot = 0;
+      var th = tanH(), tw = th * aspect, lim = Math.min(3.2, d * 0.8), hit = 0, tot = 0;
       for (var i = 0; i < NCX.length; i++) for (var j = 0; j < NCY.length; j++) {
         ncD.copy(ncF).addScaledVector(ncR, NCX[i] * tw).addScaledVector(ncU, NCY[j] * th).normalize();
         RV.set(cp, ncD); RV.far = lim; RV.camera = cam;
@@ -566,7 +582,7 @@
     var ecF = new V3(), ecR = new V3(), ecU = new V3(), ecQ = new V3();
     var edgeCut = function (cp, target, d, aspect, self, sx) {
       ecF.copy(target).sub(cp).normalize(); ecR.crossVectors(ecF, UPY).normalize(); ecU.crossVectors(ecR, ecF);
-      var th = Math.tan(cam.fov * Math.PI / 360), tw = th * aspect, base = self.name.replace(/\.[LR]$/, ''), cut = 0;
+      var th = tanH(), tw = th * aspect, base = self.name.replace(/\.[LR]$/, ''), cut = 0;
       for (var name in surfaces) {
         if (name.replace(/\.[LR]$/, '') === base) continue;
         var f = frameOf(surfaces[name]), m = f.F.matrixWorld, bb = f.bb, k = 0, near = false;
@@ -584,7 +600,7 @@
     // dodge a cut neighbour must not turn the page into a full-frame slide: verify `carrier` wants the words under half.
     var faceShare = function (cp, target, aspect, s, sx) {
       ecF.copy(target).sub(cp).normalize(); ecR.crossVectors(ecF, UPY).normalize(); ecU.crossVectors(ecR, ecF);
-      var th = Math.tan(cam.fov * Math.PI / 360), tw = th * aspect, x0 = 1, x1 = -1, y0 = 1, y1 = -1;
+      var th = tanH(), tw = th * aspect, x0 = 1, x1 = -1, y0 = 1, y1 = -1;
       parts(s).forEach(function (q) {
         var f = frameOf(q), m = f.F.matrixWorld, bb = f.bb;
         [[0, 1], [2, 1], [0, 3], [2, 3]].forEach(function (ij) {
@@ -597,12 +613,12 @@
     };
     var shotCache = {};
     var autoView = function (s, it) {
-      var W = window.innerWidth, H = window.innerHeight, key = s.name + ':' + (it ? it.k + ':' + it.fill : '') + ':' + (W / H).toFixed(3);
+      var ASP = FR.aspect, key = s.name + ':' + (it ? it.k + ':' + it.fill : '');
       if (!shotCache[key]) shotCache[key] = withOpen(s, function () {
         api.scene.updateMatrixWorld(true);
         var g = geom(s), c = C.clone(), n = N.clone(), sh = shotOf(s);
         var fill = it && it.fill ? it.fill : clamp(+sh.fill || CTX.fill, 0.2, 0.95);
-        var d0 = distFor({ ww: g.ww, hw: g.hw }, W / H, fill), dmin = distFor({ ww: g.ww, hw: g.hw }, W / H, 0.92);
+        var d0 = distFor({ ww: g.ww, hw: g.hw }, ASP, fill), dmin = distFor({ ww: g.ww, hw: g.hw }, ASP, 0.92);
         var off = s.offset || (s.parts && s.parts[1].offset);
         var yaw0 = Math.atan2(n.x, n.z) * 180 / Math.PI, pitch0 = clamp(Math.asin(clamp(n.y, -1, 1)) * 180 / Math.PI, -80, 80);
         var flat = Math.abs(n.y) > 0.93;
@@ -628,9 +644,9 @@
               var p = clamp(pitchOf(d) + lift, -80, flat ? 75 : 60), yr = (yaw0 + dy) * Math.PI / 180, pr = p * Math.PI / 180;
               cpos.set(c.x + d * Math.cos(pr) * Math.sin(yr), c.y + d * Math.sin(pr), c.z + d * Math.cos(pr) * Math.cos(yr));
               var sx = sh.fx != null ? 2 * sh.fx - 1 : flat ? 0 : -(dy > 0 ? 1 : dy < 0 ? -1 : 0) * 2 * CTX.fx;
-              var b = blocked(g, n, cpos, skip), nc = nearClutter(cpos, c, d, W / H, skip), ec = edgeCut(cpos, c, d, W / H, s, sx);
+              var b = blocked(g, n, cpos, skip), nc = nearClutter(cpos, c, d, ASP, skip), ec = edgeCut(cpos, c, d, ASP, s, sx);
               // closer than wished only while the face keeps under FACEMAX of the frame
-              var big = f < 1 && faceShare(cpos, c, W / H, s, sx) > FACEMAX ? 1 : 0;
+              var big = f < 1 && faceShare(cpos, c, ASP, s, sx) > FACEMAX ? 1 : 0;
               var score = b * 10 + nc * 4 + big * 3 + ec + (1 - f) + i * 0.01 + lift * 0.02;
               if (!best || score < best.score) best = { score: score, dy: dy, p: p, d: d, b: b, nc: nc, ec: ec };
               return b === 0 && nc === 0 && ec === 0 && !big;
@@ -651,6 +667,27 @@
           var P = new V3(c.x + best.d * Math.cos(pr) * Math.sin(yr), c.y + best.d * Math.sin(pr), c.z + best.d * Math.cos(pr) * Math.cos(yr)), v = P.clone().sub(aim), dl = v.length();
           Object.assign(view, { x: aim.x, y: aim.y, z: aim.z, d: dl, yaw: Math.atan2(v.x, v.z) * 180 / Math.PI, pitch: Math.asin(clamp(v.y / dl, -1, 1)) * 180 / Math.PI });
         }
+        // Words on the floor in front of a thing (shot.keep: the top of the tallest thing standing behind them): its top stays in
+        // the picture, so the page shows what it is about. The camera tips up first (the words slide down the frame); while the
+        // near edge of the words would leave the bottom, it stands back a little, up to 1.6 times as far.
+        if (flat && !off && sh.keep) {
+          var kK = new V3(+sh.keep[0], +sh.keep[1], +sh.keep[2]), kN = c.clone().add(new V3(0, -g.hw / 2, 0).transformDirection(g.F.matrixWorld).multiplyScalar(g.hw / 2));
+          var kth = tanH(), kTop = Math.atan(0.9 * kth), kBot = -Math.atan(0.92 * kth), kT0 = new V3(view.x, view.y, view.z);
+          var kyr = view.yaw * Math.PI / 180, kpr = view.pitch * Math.PI / 180, kd0 = view.d, kfit = null;
+          var kdir = new V3(Math.cos(kpr) * Math.sin(kyr), Math.sin(kpr), Math.cos(kpr) * Math.cos(kyr)), kF = kdir.clone().negate();
+          var kR = new V3().crossVectors(kF, UPY).normalize(), kU = new V3().crossVectors(kR, kF);
+          var kAng = function (kP, kQ) { var kq = kQ.clone().sub(kP); return Math.atan2(kq.dot(kU), kq.dot(kF)); };
+          for (var ks = 0; ks <= 4; ks++) {
+            var kf = 1 + ks * 0.1, kP = kT0.clone().addScaledVector(kdir, kd0 * kf);
+            // standing back is for open floor: not into a lamp, a shelf or the roof
+            if (ks && (blocked(g, n, kP, skip) || nearClutter(kP, c, kd0 * kf, ASP, skip))) break;
+            var kaN = kAng(kP, kN), kdl = Math.max(0, kAng(kP, kK) - kTop), kdo = Math.min(kdl, Math.max(0, kaN - kBot));
+            var kp2 = kpr - kdo, kt = kP.clone().addScaledVector(new V3(-Math.cos(kp2) * Math.sin(kyr), -Math.sin(kp2), -Math.cos(kp2) * Math.cos(kyr)), kd0 * kf);
+            kfit = { x: kt.x, y: kt.y, z: kt.z, d: kd0 * kf, pitch: kp2 * 180 / Math.PI };
+            if (kdo >= kdl) break;   // the thing is whole and the words still in
+          }
+          if (kfit) Object.assign(view, kfit);
+        }
         return view;
       });
       var v = shotCache[key];
@@ -664,12 +701,12 @@
       ps.forEach(function (p) { pointWorld(p, q); R = Math.max(R, q.distanceTo(c)); });
       return { x: c.x, y: c.y, z: c.z, r: R + rmax };
     };
-    // the part of the frame the pins may use: below the slide's own title, above the bottom margin. As NDC: centre c, half-height h
+    // the part of the frame the pins may use: below the slide's own title, above the bottom margin. As NDC of the stage's
+    // frame (stage px, the window's shape plays no part): centre c, half-height h
     var bandOf = function (k) {
       var sl = k != null && deck.slides[k], hd = sl && sl.querySelector(':scope > h1, :scope > h2');
-      var sr = stage.getBoundingClientRect(), H = window.innerHeight, kk = sr.height / 720 || 1;
-      var top = sr.top + Math.min(hd && hd.offsetHeight ? hd.offsetTop + hd.offsetHeight + 16 : 56, 320) * kk, bot = sr.top + (720 - 56) * kk;
-      var nt = 1 - 2 * top / H, nb = 1 - 2 * bot / H, Wn = window.innerWidth;
+      var top = Math.min(hd && hd.offsetHeight ? hd.offsetTop + hd.offsetHeight + 16 : 56, 320), bot = 720 - 56;
+      var nt = 1 - 2 * top / 720, nb = 1 - 2 * bot / 720;
       var band = { c: (nt + nb) / 2, h: (nt - nb) / 2, x: 0, w: 1 };
       // a page without callouts keeps its own blocks where the author put them (a chart panel, a card): pins framed for it
       // (a cue that names a point) go into the side those blocks leave free
@@ -681,7 +718,7 @@
         });
         var xl = 40, xr = 1240;
         if (r > l && r < 1280 * 0.62) xl = r + 32; else if (r > l && l > 1280 * 0.38) xr = l - 32;
-        var nl = 2 * (sr.left + xl * kk) / Wn - 1, nr = 2 * (sr.left + xr * kk) / Wn - 1;
+        var nl = 2 * xl / 1280 - 1, nr = 2 * xr / 1280 - 1;
         if (xl > 40 || xr < 1240) { band.x = (nl + nr) / 2; band.w = (nr - nl) / 2; }
       }
       return band;
@@ -689,7 +726,7 @@
     var fitPoints = function (ps, yaw, pitch, frame, band) {
       frame = frame || FRAME; band = band || { c: 0, h: 1 };
       var bx = band.x || 0, bw = band.w || 1;
-      var W = window.innerWidth, H = window.innerHeight, th = tanH();
+      var th = tanH(), asp = FR.aspect;
       var yr = yaw * Math.PI / 180, pr = pitch * Math.PI / 180;
       var D = new V3(Math.cos(pr) * Math.sin(yr), Math.sin(pr), Math.cos(pr) * Math.cos(yr)), f = D.clone().negate();
       var right = new V3().crossVectors(f, UP); if (right.lengthSq() < 1e-6) right.set(1, 0, 0); right.normalize();
@@ -705,12 +742,12 @@
       var am = (amin + amax) / 2, bm = (bmin + bmax) / 2, d = 0, cmin = 1e9;
       rows.forEach(function (r) {
         var a = Math.abs(r[0] - am) + r[3] * 0, b = Math.abs(r[1] - bm);
-        d = Math.max(d, (a + r[3]) / (frame * bw * th * (W / H)) - r[2], (b + r[3]) / (frame * band.h * th) - r[2]);
+        d = Math.max(d, (a + r[3]) / (frame * bw * th * asp) - r[2], (b + r[3]) / (frame * band.h * th) - r[2]);
         cmin = Math.min(cmin, r[2]);
       });
       d = Math.max(d, 1.5 - cmin);
       // aim above the pins so they sit in the middle of the band, not behind the title
-      var ctr = c0.clone().addScaledVector(right, am - bx * d * th * (W / H)).addScaledVector(upv, bm - band.c * d * th);
+      var ctr = c0.clone().addScaledVector(right, am - bx * d * th * asp).addScaledVector(upv, bm - band.c * d * th);
       return { x: ctr.x, y: ctr.y, z: ctr.z, d: d, yaw: yaw, pitch: pitch, fx: 0.5, subject: { x: sp.x, y: sp.y, z: sp.z, r: sp.r } };
     };
     var view = function (at, sceneView) {
@@ -835,7 +872,7 @@
         var cos = (N.x * vx + N.y * vy + N.z * vz) / dist;
         var xs = [q[0], q[2], q[4], q[6]], ys = [q[1], q[3], q[5], q[7]];
         var wpx = Math.max.apply(0, xs) - Math.min.apply(0, xs), hpx = Math.max.apply(0, ys) - Math.min.apply(0, ys);
-        var size = Math.max(hpx / H, wpx / W);
+        var size = Math.max(hpx / sr.height, wpx / sr.width);   // of the stage's frame: the same on any window
         info.cos = cos; info.size = size;
         // off the screen altogether (or so close that the quad is huge): nothing to show
         var off = Math.max.apply(0, xs) < 0 || Math.min.apply(0, xs) > W || Math.max.apply(0, ys) < 0 || Math.min.apply(0, ys) > H || size > 4;
@@ -893,7 +930,8 @@
     var TR = document.createRange();      // the title's words, not its full-width box
     var setA = function (el, o) { for (var n in o) { var v = String(+o[n].toFixed(2)); if (el._a && el._a[n] === v) continue; (el._a = el._a || {})[n] = v; el.setAttribute(n, v); } };
     var placeCalls = function (list, W, H, sr, k, dt, snap, liveItems) {
-      var safe = { l: (28 - sr.left) / k, t: (28 - sr.top) / k, r: (W - 84 - sr.left) / k, b: (H - 56 - sr.top) / k };
+      // labels keep inside the stage (what lies around it on a window of another shape is scene, not page), clear of its edges
+      var safe = { l: 28 / k, t: 28 / k, r: 1280 - 84 / k, b: 720 - 56 / k };
       var bySlide = [];
       list.forEach(function (c) { (bySlide[c.k] = bySlide[c.k] || []).push(c); });
       bySlide.forEach(function (grp, sk) {
@@ -1159,7 +1197,8 @@
       if (!it.info || !it.info.quad) return null;
       var q = it.info.quad, a = 0;
       for (var i = 0; i < 4; i++) { var j = (i + 1) % 4; a += q[2 * i] * q[2 * j + 1] - q[2 * j] * q[2 * i + 1]; }
-      return Math.round(Math.abs(a) / 2 / (window.innerWidth * window.innerHeight) * 1000) / 1000;
+      var sr = stage.getBoundingClientRect();
+      return Math.round(Math.abs(a) / 2 / (sr.width * sr.height || 1) * 1000) / 1000;
     };
 
     // after a window resize the shot may no longer fill the frame as intended: re-aim once the window settles

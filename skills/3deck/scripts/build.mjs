@@ -352,7 +352,8 @@ const spaceNames = space => {
   return out;
 };
 
-// Check the deck's data-on / data-at against the space; return the sorted names it uses.
+// Check the deck's data-on / data-at against the space; return the sorted names that carry a page (data-on). A thing that only
+// has callouts pinned to it (data-at) keeps its own picture: a display shows its dashboard, a board its sketch.
 const spaceUsed = (text, space) => {
   const names = spaceNames(space);
   const surfaces = new Set(names.filter(x => x[3] === 'surface').map(x => x[2]));
@@ -361,7 +362,7 @@ const spaceUsed = (text, space) => {
   for (const [attr, pool] of [['data-on', surfaces], ['data-at', points]]) {
     const wants = [...new Set([...text.matchAll(new RegExp(attr + '="([^"]+)"', 'g'))].map(m => m[1]))].sort();
     for (const want of wants) {
-      used.add(want);
+      if (attr === 'data-on') used.add(want);
       if (pool.has(want)) continue;
       const hint = closeMatches(want, [...pool].sort(), 3, 0.5);
       let msg;
@@ -468,7 +469,7 @@ const build = (cfg, cfgDir, v) => {
     const plain = text.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ');
     for (const st of get(space, 'stations') || []) for (const it of (isObj(st) ? get(st, 'items') : st) || [])
       if (isObj(it) && it.type === 'thing' && typeof it.plate === 'string' && it.plate.trim() && !plain.includes(it.plate.trim()))
-        console.log(`build: space: thing ${repr(get(it, 'name', ''))}: plate ${repr(it.plate)} is not in the deck's words; a nameplate repeats words the slides use (the thing's name as they write it, or a station or step name), or ask the author first`);
+        console.log(`build: space: thing ${repr(get(it, 'name', ''))}: plate ${repr(it.plate)} is not in the deck's words (a warning: the deck still builds); a nameplate repeats words the slides use (the thing's name as they write it, or a station or step name), or ask the author first`);
   }
   const sceneFile = scenePath(sceneRef, cfgDir);
   const [errors, warnings] = lint(sceneFile);

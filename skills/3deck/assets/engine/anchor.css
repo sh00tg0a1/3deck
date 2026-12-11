@@ -29,7 +29,9 @@ html.d3 .d3-anch.d3-fit { height: auto !important; min-height: 0 !important; max
 /* a book spread: the content flows from the left page to the right page */
 html.d3 .d3-anch.d3-spread { display: block !important; column-count: 2 !important; column-fill: balance !important; }
 html.d3 .d3-anch.d3-spread :is(h1, h2, h3, h4) { break-after: avoid; break-inside: avoid; }
-html.d3 .d3-anch.d3-spread :is(li, figure, tr, pre) { break-inside: avoid; }
+html.d3 .d3-anch.d3-spread :is(p, li, blockquote, figure, tr, pre) { break-inside: avoid; }
+/* the title on the left page, the rest on the right (anchor.js picks this when it reads larger than flowing the text) */
+html.d3 .d3-anch.d3-spread.d3-split .d3-turn { break-after: column !important; }
 
 /* Ink follows the surface: anchor.js adds d3-tone-light (a pale face: dark ink) or d3-tone-dark (a dark face: light ink),
    read from the surface's colour or given by the scene (api.surface opts.tone). */
