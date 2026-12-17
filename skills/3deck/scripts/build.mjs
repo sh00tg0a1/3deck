@@ -17,7 +17,7 @@ See references/config.md for the config format.
 Needs Node.js 22+; no packages.`;
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { readText, isFile, get, truthy, isObj, repr, dumps, tokens, closeMatches } from './common.mjs';
 import { lint } from './lint.mjs';
 
@@ -541,4 +541,5 @@ const main = () => {
   for (const v of picked) build(cfg, path.dirname(cfgPath), v);
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
+// run as a command, also when the skill folder is reached through a symlink (skills installers link it into each agent)
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) main();

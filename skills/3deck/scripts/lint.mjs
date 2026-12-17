@@ -3,7 +3,8 @@
 //
 // usage: node lint.mjs <scene.js> [...]
 // build.mjs runs it on the variant's scene. Errors stop the build; warnings are printed.
-import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { readText } from './common.mjs';
 
 const USAGE = 'usage: node lint.mjs <scene.js> [...]';
@@ -92,7 +93,8 @@ export function lint(path) {
   return [errors, warnings];
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// run as a command, also when the skill folder is reached through a symlink (skills installers link it into each agent)
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const files = process.argv.slice(2);
   if (!files.length) { console.error(USAGE); process.exit(1); }
   let bad = 0;
