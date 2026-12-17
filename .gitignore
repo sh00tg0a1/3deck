@@ -3,3 +3,4 @@
 *.bak-*.html
 demo/*/build/
 _site/
+evals/workspace/
