@@ -63,6 +63,8 @@ Claude Code 2.1.275 之前的版本要先添加市场：`/plugin marketplace add
 git clone https://github.com/sh00tg0a1/3deck.git
 cp -r 3deck/skills/3deck ~/.claude/skills/        # Claude Code，个人级
 # 或者放进某个项目：cp -r 3deck/skills/3deck <项目>/.claude/skills/
+mkdir -p ~/.dsh/skills && cp -r 3deck/skills/3deck ~/.dsh/skills/   # DeepSeek Harness，个人级（设置了 $DSH_HOME 就放到 $DSH_HOME/skills）
+# 或者放进某个项目：cp -r 3deck/skills/3deck <项目>/.dsh/skills/
 ```
 
 ## 使用

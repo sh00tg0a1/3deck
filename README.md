@@ -61,6 +61,8 @@ Or by hand:
 git clone https://github.com/sh00tg0a1/3deck.git
 cp -r 3deck/skills/3deck ~/.claude/skills/        # Claude Code, personal
 # or per project: cp -r 3deck/skills/3deck <project>/.claude/skills/
+mkdir -p ~/.dsh/skills && cp -r 3deck/skills/3deck ~/.dsh/skills/   # DeepSeek Harness, personal ($DSH_HOME/skills if set)
+# or per project: cp -r 3deck/skills/3deck <project>/.dsh/skills/
 ```
 
 ## Use
