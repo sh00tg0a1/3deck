@@ -41,7 +41,7 @@ Work out what the user has, then prepare the **flat deck**: an HTML file followi
 | --- | --- |
 | An HTML deck in the 3deck format | Use it as is |
 | Another HTML deck (reveal.js, hand-written, …) | Import it. Change only the structure: wrap it in `#stage`, one `section.slide` per slide, add `data-chapter`. Never change the words. Then run `node scripts/outline.mjs original.html --diff flat.html`; it must print `same text`. Remove the deck's own navigation script, or the two runtimes will fight over the keys |
-| A PPTX | Read each slide's text and images with the pptx skill. Rebuild them one slide each in the style of `assets/deck-starter.html`, copying the text verbatim. Show the user a few screenshots to check |
+| A PPTX | Read each slide's text and images with a PPTX reader if you have one. Without one: a .pptx file is a zip, so unzip it into a scratch folder. Take the slides in the order of `<p:sldIdLst>` in `ppt/presentation.xml` (its ids lead to the slide files through `ppt/_rels/presentation.xml.rels`; file numbers are not always the order). A slide's text is the `<a:t>` runs of `ppt/slides/slideN.xml` in order, one paragraph per `<a:p>`; its pictures are the `ppt/media/` files that `ppt/slides/_rels/slideN.xml.rels` points to. Rebuild them one slide each in the style of `assets/deck-starter.html`, copying the text verbatim. Show the user a few screenshots to check |
 | An outline, a document, or just an idea | Write the flat deck from `assets/deck-starter.html` first and have the user settle the words. From step 1 on, the text is frozen |
 
 When you write words yourself (the last row), state only facts you are sure of:

@@ -1,6 +1,6 @@
 {
   "name": "3deck",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A guided wizard that turns a slide deck (HTML, PPTX or an outline) into a 3D three.js presentation in one offline HTML file. Every word stays as written.",
   "author": { "name": "sh00tg0a1", "url": "https://github.com/sh00tg0a1" },
   "homepage": "https://sh00tg0a1.github.io/3deck/",
