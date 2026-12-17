@@ -1,0 +1,15 @@
+{
+  "name": "3deck",
+  "description": "3deck: turn a slide deck into a 3D presentation in one offline HTML file",
+  "owner": {
+    "name": "sh00tg0a1",
+    "url": "https://github.com/sh00tg0a1"
+  },
+  "plugins": [
+    {
+      "name": "3deck",
+      "source": "./",
+      "description": "A guided wizard that turns a slide deck into a 3D presentation in one offline HTML file"
+    }
+  ]
+}

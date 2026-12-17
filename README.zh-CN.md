@@ -49,6 +49,14 @@ skill 的脚本由 Agent 在你的电脑上运行，所以需要先装好下面�
 npx skills add sh00tg0a1/3deck          # 选择装到哪些 Agent；加 -g 装到用户级
 ```
 
+作为 Claude Code 插件安装：
+
+```
+/plugin install 3deck --marketplace sh00tg0a1/3deck
+```
+
+Claude Code 2.1.275 之前的版本要先添加市场：`/plugin marketplace add sh00tg0a1/3deck`，再 `/plugin install 3deck@3deck`。
+
 也可以手动装：
 
 ```bash

@@ -47,6 +47,14 @@ The agent runs the skill's scripts on your machine, so two things need to be the
 npx skills add sh00tg0a1/3deck          # pick the agents to install to; -g installs for your user
 ```
 
+As a Claude Code plugin:
+
+```
+/plugin install 3deck --marketplace sh00tg0a1/3deck
+```
+
+On Claude Code before 2.1.275, add the marketplace first: `/plugin marketplace add sh00tg0a1/3deck`, then `/plugin install 3deck@3deck`.
+
 Or by hand:
 
 ```bash
