@@ -2,7 +2,7 @@
 
 <p align="center">Put your slides inside a 3D world.</p>
 
-<p align="center"><b>English</b> · <a href="README.zh-CN.md">中文</a> · <a href="https://sh00tg0a1.github.io/3deck/">Live demos</a> · <a href="https://sh00tg0a1.github.io/3deck/demo/tutorial/en.html">Tutorial</a></p>
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">中文</a> · <a href="https://3deck.app/">Live demos</a> · <a href="https://3deck.app/demo/tutorial/en.html">Tutorial</a></p>
 
 3deck is an Agent Skill for Claude Code and other coding agents that support skills. It is a wizard that turns a slide deck (finished, a draft or just an outline) into a 3D presentation:
 
@@ -14,7 +14,7 @@ The result is one HTML file that plays offline and falls back to the flat deck w
 
 <p align="center"><img src="docs/media/deepspace-en.webp" alt="The deep-space demo: the cover, then the camera flies to the Moon and to Mars, and callouts appear beside the probes" width="860"></p>
 
-<p align="center"><sub>The deep-space demo: from the cover to the Moon and on to Mars. <a href="https://sh00tg0a1.github.io/3deck/demo/deepspace/en.html">Open it</a> · <a href="https://sh00tg0a1.github.io/3deck/">All live demos</a></sub></p>
+<p align="center"><sub>The deep-space demo: from the cover to the Moon and on to Mars. <a href="https://3deck.app/demo/deepspace/en.html">Open it</a> · <a href="https://3deck.app/">All live demos</a></sub></p>
 
 ## What makes it different
 
@@ -105,9 +105,9 @@ Presenting: ← → navigate, Shift skips a slide, G contents, F full screen, M 
 
 ## Demo scenes
 
-Each scene comes with a themed ~10-slide demo in English and Chinese; each one is a single HTML file. [Open them in your browser](https://sh00tg0a1.github.io/3deck/).
+Each scene comes with a themed ~10-slide demo in English and Chinese; each one is a single HTML file. [Open them in your browser](https://3deck.app/).
 
-<p align="center"><a href="https://sh00tg0a1.github.io/3deck/"><img src="site/shots/gallery.jpg" alt="The demo scenes" width="860"></a></p>
+<p align="center"><a href="https://3deck.app/"><img src="site/shots/gallery.jpg" alt="The demo scenes" width="860"></a></p>
 
 | Scene | Demo topic | Where chapters go | Text |
 | --- | --- | --- | --- |

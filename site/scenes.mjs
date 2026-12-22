@@ -1,7 +1,7 @@
 // The demos the site shows, and where the site lives. Shared by make.mjs (the landing pages), cards.mjs (the share images)
 // and share.mjs (the share tags on the demo pages).
 
-export const SITE = 'https://sh00tg0a1.github.io/3deck/';
+export const SITE = 'https://3deck.app/';
 export const REPO = 'https://github.com/sh00tg0a1/3deck';
 
 // scene, name en/zh, topic en/zh, where the chapters go en/zh

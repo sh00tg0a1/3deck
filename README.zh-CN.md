@@ -2,7 +2,7 @@
 
 <p align="center">把一份幻灯片放进一个 3D 世界。</p>
 
-<p align="center"><a href="README.md">English</a> · <b>中文</b> · <a href="https://sh00tg0a1.github.io/3deck/zh/">在线演示</a> · <a href="https://sh00tg0a1.github.io/3deck/demo/tutorial/zh.html">使用教程</a></p>
+<p align="center"><a href="README.md">English</a> · <b>中文</b> · <a href="https://3deck.app/zh/">在线演示</a> · <a href="https://3deck.app/demo/tutorial/zh.html">使用教程</a></p>
 
 3deck 是一个 Agent Skill，Claude Code 等支持 Skill 的编码 Agent 都能用。它以向导的方式，把一份幻灯片（写好的、草稿，或者只有大纲都行）做成 3D 演示：
 
@@ -14,7 +14,7 @@
 
 <p align="center"><img src="docs/media/deepspace-zh.webp" alt="深空演示：从封面飞到月球、再到火星，引线标注出现在探测器旁边" width="860"></p>
 
-<p align="center"><sub>深空演示：从封面飞到月球，再到火星。<a href="https://sh00tg0a1.github.io/3deck/demo/deepspace/zh.html">打开这份演示</a> · <a href="https://sh00tg0a1.github.io/3deck/zh/">全部在线演示</a></sub></p>
+<p align="center"><sub>深空演示：从封面飞到月球，再到火星。<a href="https://3deck.app/demo/deepspace/zh.html">打开这份演示</a> · <a href="https://3deck.app/zh/">全部在线演示</a></sub></p>
 
 ## 和别的幻灯片工具有什么不同
 
@@ -112,9 +112,9 @@ node $S/verify.mjs build/deck-3d.html --source deck.html --out 3deck-verify   # 
 
 ## 演示场景
 
-每个场景配一份 10 页左右的主题演示，有中英两版，每一版都是单个 HTML 文件。[在浏览器里打开](https://sh00tg0a1.github.io/3deck/zh/)。
+每个场景配一份 10 页左右的主题演示，有中英两版，每一版都是单个 HTML 文件。[在浏览器里打开](https://3deck.app/zh/)。
 
-<p align="center"><a href="https://sh00tg0a1.github.io/3deck/zh/"><img src="site/shots/gallery.jpg" alt="演示场景" width="860"></a></p>
+<p align="center"><a href="https://3deck.app/zh/"><img src="site/shots/gallery.jpg" alt="演示场景" width="860"></a></p>
 
 | 场景 | 演示主题 | 章节落位 | 文字 |
 | --- | --- | --- | --- |
