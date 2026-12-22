@@ -9,7 +9,8 @@
 // Under the intro runs the opening reel, site/hero-<lang>.mp4 (node site/record.mjs --hero), inlined too: it plays on its
 // own, muted and looping, with a button to pause it; with reduced motion its still (site/shots/hero-<lang>.jpg) stays.
 // The share images, site/share/*.jpg (made by site/cards.mjs), are copied to <out-dir>/share/: the one place the pages
-// point outside themselves, for the link previews other sites draw.
+// point outside themselves, for the link previews other sites draw. Also <out-dir>/sitemap.xml and robots.txt for search
+// engines.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +23,7 @@ const CLIPS = path.join(ROOT, 'site', 'clips');
 const TEXT = {
   "en": {
     "lang": "en",
-    "title": "3deck — put your slides inside a 3D world",
+    "title": "3deck — turn your slides into a 3D presentation | Agent Skill for Claude Code",
     "tag": "Put your slides inside a 3D world.",
     "intro": "3deck is an Agent Skill for Claude Code and other coding agents. A step-by-step wizard turns a finished slide deck into one HTML file that plays offline: a three.js world behind the slides, a place in it for each chapter, and a camera that travels there as you advance.",
     "tutorial": "Tutorial",
@@ -33,14 +34,13 @@ const TEXT = {
     "pause": "Pause",
     "play": "Play",
     "locale": "en_US",
+    "keywords": "3D presentation, 3D slides, PowerPoint to 3D, PPTX, three.js, WebGL, Agent Skill, Claude Code, AI presentation",
     "switch": "中文",
     "switch_href": "zh/",
     "switch_lang": "zh-CN",
     "demos": "Demos",
     "demos_note": "Nine demos, each with a themed deck. Every demo is a single HTML file. ← → navigate, G contents, M motion off.",
     "open": "Open",
-    "alt": "中文版",
-    "alt_lang": "zh-CN",
     "own": "en",
     "other": "zh",
     "wizard": "The wizard",
@@ -82,7 +82,7 @@ const TEXT = {
   },
   "zh": {
     "lang": "zh-CN",
-    "title": "3deck：把幻灯片放进一个 3D 世界",
+    "title": "3deck：把幻灯片和 PPT 做成 3D 演示 | Claude Code Agent Skill",
     "tag": "把一份幻灯片放进一个 3D 世界。",
     "intro": "3deck 是一个 Agent Skill，Claude Code 等编码 Agent 都能用。它用一步步的向导，把写好的幻灯片做成一个离线可放的 HTML 文件：幻灯片背后是一个 three.js 场景，每一章在场景里有自己的位置，翻页时镜头移到那里。",
     "tutorial": "使用教程",
@@ -93,14 +93,13 @@ const TEXT = {
     "pause": "暂停",
     "play": "播放",
     "locale": "zh_CN",
+    "keywords": "3D 演示, 3D 幻灯片, PPT 转 3D, PPTX, three.js, WebGL, Agent Skill, Claude Code, AI 做 PPT",
     "switch": "English",
     "switch_href": "../",
     "switch_lang": "en",
     "demos": "演示",
     "demos_note": "九个演示，各配一份主题讲稿，每个都是单个 HTML 文件。← → 翻页，G 目录，M 关掉动效。",
     "open": "打开",
-    "alt": "English",
-    "alt_lang": "en",
     "own": "zh",
     "other": "en",
     "wizard": "向导",
@@ -218,7 +217,7 @@ const page = t => {
     const [name, topic, where] = zh ? [nZh, tZh, wZh] : [nEn, tEn, wEn];
     const shot = path.join(SHOTS, `${s}.jpg`);
     if (!fs.existsSync(shot)) { console.error(`make: missing thumbnail ${shot}`); process.exit(1); }
-    const own = `${up}demo/${s}/${t.own}.html`, other = `${up}demo/${s}/${t.other}.html`;
+    const own = `${up}demo/${s}/${t.own}.html`;
     const clip = path.join(CLIPS, `${s}-${t.own}.mp4`), hasClip = fs.existsSync(clip);
     if (hasClip) clips.push(`<script type="application/octet-stream" id="clip-${s}">${fs.readFileSync(clip).toString('base64')}</script>`);
     else console.error(`make: no clip ${path.relative(ROOT, clip)}; the card shows the still only`);
@@ -229,7 +228,7 @@ const page = t => {
           <span class="name">${e(name)}</span>
           <h3>${e(topic)}</h3>
           <p>${e(where)}</p>
-          <div class="links"><a href="${own}">${t.open} →</a><a href="${other}" lang="${t.alt_lang}">${t.alt}</a></div>
+          <div class="links"><a href="${own}">${t.open} →</a></div>
         </div>
       </article>`;
   });
@@ -254,7 +253,18 @@ const page = t => {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${e(t.tag)}">
 <meta property="og:locale" content="${t.locale}">
+<meta property="og:locale:alternate" content="${TEXT[t.other].locale}">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="${SITE}${up ? 'zh/' : ''}">
+<link rel="alternate" hreflang="en" href="${SITE}">
+<link rel="alternate" hreflang="zh-CN" href="${SITE}zh/">
+<link rel="alternate" hreflang="x-default" href="${SITE}">
+<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org', '@type': 'SoftwareSourceCode', name: '3deck', url: `${SITE}${up ? 'zh/' : ''}`,
+    description: t.share, inLanguage: t.lang, codeRepository: REPO, programmingLanguage: 'JavaScript',
+    license: 'https://opensource.org/licenses/MIT', image: `${SITE}share/3deck-${t.own}.jpg`,
+    keywords: t.keywords
+  }).replace(/</g, '\\u003c')}</script>
 <link rel="icon" href="${icon}" type="image/svg+xml">
 <style>${CSS}</style>
 </head>
@@ -314,6 +324,19 @@ const cards = ['3deck-en.jpg', '3deck-zh.jpg', ...SCENES.flatMap(([s]) => [`${s}
 for (const c of cards) if (!fs.existsSync(path.join(share, c))) { console.error(`make: missing share image site/share/${c}; run node site/cards.mjs`); process.exit(1); }
 fs.mkdirSync(path.join(out, 'share'), { recursive: true });
 for (const c of cards) fs.copyFileSync(path.join(share, c), path.join(out, 'share', c));
+// the sitemap lists every page with its other language; robots.txt points to it
+const pair = (en, zh) => [en, zh].map(loc => `  <url><loc>${SITE}${loc}</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE}${en}"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="${SITE}${zh}"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}${en}"/>
+  </url>`).join('\n');
+fs.mkdirSync(out, { recursive: true });
+fs.writeFileSync(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${[pair('', 'zh/'), ...SCENES.map(([s]) => pair(`demo/${s}/en.html`, `demo/${s}/zh.html`))].join('\n')}
+</urlset>
+`);
+fs.writeFileSync(path.join(out, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
 for (const [key, rel] of [['en', 'index.html'], ['zh', 'zh/index.html']]) {
   const f = path.join(out, rel);
   fs.mkdirSync(path.dirname(f), { recursive: true });
