@@ -1,4 +1,5 @@
-# Build every demo deck and the landing pages (each a single HTML file) and publish them to GitHub Pages.
+# Build every demo deck and the landing pages (each a single HTML file), with the share images link previews use,
+# and publish them to GitHub Pages.
 name: pages
 
 on:
@@ -33,6 +34,8 @@ jobs:
             mkdir -p "_site/demo/$name"
             cp "$dir"/build/*.html "_site/demo/$name/"
           done
+          # each demo page's share tags, pointing at its picture in _site/share
+          node site/share.mjs _site
           # every page is one self-contained HTML file
           node skills/3deck/scripts/build.mjs --check $(find _site -name '*.html')
           find _site -type f | sort

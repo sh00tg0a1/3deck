@@ -5,6 +5,10 @@
 // each held a moment.
 // Needs the demos built first (node skills/3deck/scripts/build.mjs demo/<scene>/3deck.json), Chrome and ffmpeg.
 // Run it by hand when a demo changes; the clips are committed like site/shots.
+//
+// usage: node site/record.mjs --hero             the landing pages' opening reel instead: site/hero-<lang>.mp4 and its still,
+// site/shots/hero-<lang>.jpg. Four demos (HERO_SCENES), each from the cover through the flight to its first chapter, cut
+// together with short dissolves. Recorded at 1280x720 and brought down to 960x540, small enough to inline in the page.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,14 +16,19 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'site', 'clips');
+const HERO = process.argv[2] === '--hero';
+const HERO_SCENES = ['deepspace', 'tower', 'rain', 'interior'];
+// each demo's part of the reel, in seconds from the start of its recording: from just before the cover gives way, through the
+// flight, to the page's words coming in. FADE: the dissolve from one demo to the next
+const HERO_CUT = [1.3, 3.8], FADE = 0.5;
+const OUT = HERO ? fs.mkdtempSync(path.join(os.tmpdir(), '3deck-hero-')) : path.join(ROOT, 'site', 'clips');
 const SCENES = ['tower', 'deepspace', 'garden', 'rain', 'meadow', 'interior', 'toon', 'techdoc', 'tutorial'];
 // the slides a clip stops at; by default the first page of the first STOPS zones. The tutorial's zones open on map pages,
 // so its clip drives to level 1, goes into that level, and drives on to level 2.
 const PICK = { tutorial: [1, 2, 3] };
 const LANGS = ['en', 'zh'];
-const W = 640, H = 360, FPS = 18;
-const HOLD_COVER = 1300, HOLD = 1400, STOPS = 3;
+const W = HERO ? 1280 : 640, H = HERO ? 720 : 360, FPS = HERO ? 30 : 18;
+const HOLD_COVER = HERO ? 1800 : 1300, HOLD = HERO ? 2000 : 1400, STOPS = HERO ? 1 : 3;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const die = m => { console.error('record: ' + m); process.exit(1); };
@@ -28,7 +37,7 @@ const chromePath = [process.env.CHROME, '/Applications/Google Chrome.app/Content
   '/Applications/Chromium.app/Contents/MacOS/Chromium', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean).find(p => fs.existsSync(p));
 if (!chromePath) die('Chrome not found; set CHROME=/path/to/chrome');
 
-const want = process.argv.slice(2);
+const want = HERO ? HERO_SCENES : process.argv.slice(2);
 for (const s of want) if (!SCENES.includes(s)) die(`unknown scene "${s}" (one of ${SCENES.join(', ')})`);
 const jobs = [];
 for (const s of want.length ? want : SCENES) for (const l of LANGS) {
@@ -95,12 +104,32 @@ for (const [scene, lang, file] of jobs) {
   fs.writeFileSync(path.join(dir, 'list.txt'), list.join('\n') + '\n');
   const out = path.join(OUT, `${scene}-${lang}.mp4`);
   const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt'),
-    '-vf', `fps=${FPS},scale=${W}:${H}:flags=lanczos,format=yuv420p`, '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '33',
-    '-profile:v', 'main', '-movflags', '+faststart', '-an', out], { stdio: 'inherit' });
+    '-vf', `fps=${FPS},scale=${W}:${H}:flags=lanczos,format=yuv420p`, '-c:v', 'libx264', '-preset', HERO ? 'slow' : 'veryslow',
+    '-crf', HERO ? '20' : '33', '-profile:v', HERO ? 'high' : 'main', '-movflags', '+faststart', '-an', out], { stdio: 'inherit' });
   fs.rmSync(dir, { recursive: true, force: true });
   if (r.status !== 0) die(`ffmpeg failed for ${scene}/${lang}`);
   const secs = (got[got.length - 1].t - got[0].t).toFixed(1);
   console.log(`${path.relative(ROOT, out)}  ${Math.round(fs.statSync(out).size / 1024)} KB  ${secs} s  ${got.length} frames`);
+}
+// the reel: each demo's part, one dissolving into the next, the last fading to black before the loop starts over
+if (HERO) {
+  const [from, len] = HERO_CUT, n = HERO_SCENES.length;
+  for (const lang of LANGS) {
+    const ins = HERO_SCENES.flatMap(s => ['-ss', String(from), '-t', String(len), '-i', path.join(OUT, `${s}-${lang}.mp4`)]);
+    const parts = HERO_SCENES.map((s, i) => `[${i}:v]fps=24,settb=AVTB,setpts=PTS-STARTPTS[p${i}]`);
+    let last = 'p0';
+    for (let i = 1; i < n; i++) { parts.push(`[${last}][p${i}]xfade=transition=fade:duration=${FADE}:offset=${(i * (len - FADE)).toFixed(2)}[x${i}]`); last = `x${i}`; }
+    const total = n * len - (n - 1) * FADE;
+    parts.push(`[${last}]fade=t=out:st=${(total - 0.4).toFixed(2)}:d=0.4,scale=960:540:flags=lanczos,format=yuv420p[v]`);
+    const reel = path.join(ROOT, 'site', `hero-${lang}.mp4`), still = path.join(ROOT, 'site', 'shots', `hero-${lang}.jpg`);
+    let r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...ins, '-filter_complex', parts.join(';'), '-map', '[v]', '-an', '-c:v', 'libx264',
+      '-preset', 'veryslow', '-crf', '31', '-profile:v', 'high', '-tune', 'film', '-movflags', '+faststart', reel], { stdio: 'inherit' });
+    if (r.status !== 0) die(`ffmpeg failed for the ${lang} reel`);
+    r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '0.2', '-i', reel, '-frames:v', '1', '-q:v', '4', still], { stdio: 'inherit' });
+    if (r.status !== 0) die(`ffmpeg failed for the ${lang} still`);
+    console.log(`${path.relative(ROOT, reel)}  ${Math.round(fs.statSync(reel).size / 1024)} KB  ${total.toFixed(1)} s;  ${path.relative(ROOT, still)}`);
+  }
+  fs.rmSync(OUT, { recursive: true, force: true });
 }
 ws.close();
 cleanup();
