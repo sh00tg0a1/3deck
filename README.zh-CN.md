@@ -92,11 +92,14 @@ node $S/verify.mjs build/deck-3d.html --source deck.html --out 3deck-verify   # 
 ```
 
 放映快捷键：
-- ← → 翻页
+- ← → 翻页（PageUp/PageDown 也行，翻页笔能直接用）
 - Shift 跳页
 - G 目录
 - F 全屏
 - M 动效开关
+- B 或句号：黑屏，再按一次或按翻页键恢复
+
+镜头还在移动时再按一次翻页，会直接到达这一页，不会多翻一页。
 
 ## 向导
 

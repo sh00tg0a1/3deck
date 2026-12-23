@@ -89,7 +89,7 @@ node $S/build.mjs 3deck.json                           # build
 node $S/verify.mjs build/deck-3d.html --source deck.html --out 3deck-verify   # verify + overview sheet
 ```
 
-Presenting: ← → navigate, Shift skips a slide, G contents, F full screen, M motion on/off.
+Presenting: ← → navigate (PageUp/PageDown too, so clickers work), Shift skips a slide, G contents, F full screen, M motion on/off, B or . black screen. A second press while the camera is still moving lands it at once instead of skipping a page.
 
 ## The wizard
 

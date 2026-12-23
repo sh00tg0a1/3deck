@@ -283,7 +283,7 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 - Report:
   - the path and size
   - the verification results, noting whether fps was measured headless
-  - the keys: ← → navigate, Shift skips a slide, G contents, F full screen, M motion
+  - the keys: ← → navigate (PageUp/PageDown for clickers), Shift skips a slide, G contents, F full screen, M motion, B or . black screen
   - known limitations
 - For later changes, go back to the matching step, rebuild and re-verify. Put corrections straight into the result. Do not add "change log" sections to the deck; describe the changes in the conversation.
 
