@@ -101,6 +101,8 @@ node $S/verify.mjs build/deck-3d.html --source deck.html --out 3deck-verify   # 
 
 镜头还在移动时再按一次翻页，会直接到达这一页，不会多翻一页。
 
+页面文字是真正的 HTML 文字，用 CSS 3D 变换放进场景，投影时依然清晰，也能选中复制。系统开启了“减少动态效果”时，演示默认关闭动效，按 M 可以打开。
+
 ## 向导
 
 | 步 | 做什么 | 给你看什么 |

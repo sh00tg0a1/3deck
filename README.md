@@ -91,6 +91,8 @@ node $S/verify.mjs build/deck-3d.html --source deck.html --out 3deck-verify   # 
 
 Presenting: ← → navigate (PageUp/PageDown too, so clickers work), Shift skips a slide, G contents, F full screen, M motion on/off, B or . black screen. A second press while the camera is still moving lands it at once instead of skipping a page.
 
+Slide text is real HTML text, placed in the scene with CSS 3D transforms. It stays sharp on a projector and can be selected. If the system asks for reduced motion, the deck starts with motion off; M turns it on.
+
 ## The wizard
 
 | Step | What happens | What you see |
