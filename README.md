@@ -25,7 +25,7 @@ The result is one HTML file that plays offline and falls back to the flat deck w
 - **A calm camera.** Moves turn and travel within comfort limits, long hops fade out and in instead of flying, and the text waits until the camera has arrived. Ambient motion is clamped, so nothing shakes.
 - **Built from a kit.** Lamps, windows, screens, solar arrays, wind turbines, trees, signs, books and people come from one element kit with one lighting formula, so a new scene looks right even when a smaller model writes it.
 - **A wizard.** Every step shows you something first (a chapter table, scene candidates, sample screenshots) and waits for your go-ahead. You can go back to any step.
-- **Verified.** One command walks the whole deck in Chrome and lays out an overview sheet. It checks:
+- **Verified.** One command walks the whole deck in Chrome or Edge and lays out an overview sheet. It checks:
   - the text against the original, every slide and build step, rapid key presses, WebGL switched off, one offline file
   - that nothing shakes or flickers, the subject isn't hidden behind text, the camera doesn't pass through walls or move too fast
   - that text placed in the scene is big enough to read, and that a page on a screen or board is shot in its surroundings with nothing standing in front of its words
@@ -39,7 +39,7 @@ The agent runs the skill's scripts on your machine, so two things need to be the
 | What | Version | Check | If it's missing |
 | --- | --- | --- | --- |
 | Node.js | 22+ (for its built-in WebSocket) | `node --version` | [nodejs.org](https://nodejs.org/), or `nvm install 22` |
-| Chrome or Chromium | a recent one | — | the check script drives it headless. It is found in the usual places on macOS, Linux and Windows; anywhere else, set `CHROME=/path/to/chrome` |
+| Chrome, Edge or Chromium | a recent one | — | the check script drives it headless. It is found in the usual places on macOS, Linux and Windows (Edge, which every Windows has, works too); anywhere else, set `CHROME=/path/to/browser` |
 
 ## Install
 

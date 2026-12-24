@@ -6,7 +6,7 @@
 node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-verify [--headed] [--shots-only] [--all] [--dpr N] [--skip calm,depth,clear,contrast,bleed,path,comfort,place,read,carrier,sync,focus]
 ```
 
-脚本自己启动 Chrome（找不到时设 `CHROME=/path/to/chrome`），不需要安装任何包。它往 `--out` 目录写出：
+脚本自己启动 Chromium 内核的浏览器，不需要安装任何包。它按 Chrome、Chromium、Edge、Brave 的顺序在 macOS、Linux、Windows 的常见位置查找（包括只装给当前用户的）；要指定某一个，设 `CHROME=/path/to/browser`。它通过管道和浏览器通信；在 Windows 上，或管道连不上时，改走本机端口；`THREEDECK_CDP=pipe` 或 `port` 可以强制指定。它往 `--out` 目录写出：
 
 - `report.json`，含每项检查的结果
 - `sheet.png`，即总览图
@@ -46,7 +46,7 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 | `focus` | 在最多 4 个有联动元素（场景认识的 `data-cue`、图表的行）的页面上，展示所有分步，用真实的鼠标事件：指向每个元素就聚焦它，它的联动指向它自己的值，图表的那一行成为当前行；指向它在场景里的点位，聚焦的是同一个元素（被本页自己的文字盖住的点位只计数，不去指）；点击钉住第一个元素后，鼠标悬停到另一个元素再离开，聚焦仍在；点击空白处放开。没有 `data-cue` 和 `data-chart` 时为 SKIP | 鼠标够不到某个元素（别的内容块压在它上面）；演示的样式关掉了卡片的 `pointer-events`；场景点位注册得离它所指的东西太远 |
 | `single` | 播放构建出的文件时，浏览器除了这个文件本身，不请求任何东西 | 场景按 URL 加载了贴图、模型或字体（改成在画布上画，或内嵌为 data URI）；有 `build.mjs` 没看到的引用 |
 
-无头模式下测到的帧率只能参考。要在实际放映的那台机器上跑 `--headed`，目标是 60。`--headed` 需要一块处于唤醒状态的屏幕：没有的话 Chrome 画不出东西，verify 会在 90 秒后带着提示信息停下，而不是一直等。被中断的 verify（Ctrl-C、超时）会关掉它的 Chrome，不会留下任何还在运行的进程。
+无头模式下测到的帧率只能参考。要在实际放映的那台机器上跑 `--headed`，目标是 60。`--headed` 需要一块处于唤醒状态的屏幕：没有的话浏览器画不出东西，verify 会在 90 秒后带着提示信息停下，而不是一直等。被中断的 verify（Ctrl-C、超时）会关掉它启动的浏览器，不会留下任何还在运行的进程。
 
 `--only` 指定要运行的检查；其余的显示为 `SKIP … not asked for by --only`。它不拍截图：`--out` 里已有的截图来自之前的运行，看图之前先跑一次 `--shots-only`。
 
