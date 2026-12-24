@@ -679,7 +679,7 @@ window.D3SCENE = function (THREE, api) {
     // blade sign above the awning
     put('sign', { variant: 'wall', text: zone.label, lit: true, h: 1.0, fg: '#ffe2b8', bg: '#10191b' }, WALK - 0.02, 4.75, z0 + 4.6, FACE_ROAD);
     // the menu board beside the door: a surface for the deck, with a small lamp over it
-    put('sign', { variant: 'wall', w: 2.4, h: 1.0, lit: false, bg: '#232d29' }, WALK - 0.31, 0.9, z0 + 9.6, FACE_ROAD);
+    put('sign', { variant: 'wall', text: '', w: 2.4, h: 1.0, lit: false, bg: '#232d29' }, WALK - 0.31, 0.9, z0 + 9.6, FACE_ROAD);
     put('lamp', { variant: 'wall', scale: 1.2, power: 1.2, color: '#ffd9a0', light: false }, WALK - 0.31, 3.0, z0 + 9.6, FACE_ROAD);
     // tables and chairs under the awning
     [-9.5, -6, -2.5].forEach(function (o) {
