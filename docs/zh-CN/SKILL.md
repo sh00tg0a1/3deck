@@ -272,6 +272,10 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
    - `fps`
 
    失败信息会指出该看哪里。按 [`references/pitfalls.md`](references/pitfalls.md) 描述的办法修掉原因，通常是通过引擎（`api.motion`、`subject`、`travel`、套件元素）来修，而不是不停地调数字直到检查不再报错。有检查不过，绝不交付。
+
+   `verify.mjs` 会自己找 Chrome、Edge、Chromium 或 Brave（Windows 上一定有 Edge）。如果它报告找不到浏览器或浏览器启动不了：
+   - 把 `CHROME` 设为任意 Chromium 内核浏览器的可执行文件路径，再跑一次。
+   - 如果这台机器上一个都没有，这里就跑不了验收。不要为了绕过去去复制、修补或改写技能的脚本。直接进入第 6 步交付构建好的文件，在报告里说明验收没有跑、原因是什么，列出还没确认的检查，并给出在装有 Chrome 或 Edge 的机器上要运行的命令。
 3. 看总览图里的转场连拍。留意主体滑出画面、镜头穿墙、出现空白帧。
 4. 在真实 GPU 上、以 Retina 像素密度跑一次，因为有些问题（彩色斑点、闪烁）只有在那里才会出现。它需要一块处于唤醒状态的屏幕：在没有屏幕的机器上（服务器、沙箱、批量运行），它会在 90 秒后带着提示信息退出。这时跳过这一步，并在汇报里说明：
 
@@ -306,14 +310,14 @@ node scripts/verify.mjs build/<variant>.html --source <flat.html> --out 3deck-ve
 
 ## 文件
 
-所有脚本都在 Node.js 22+ 上运行，不需要装任何包；`verify.mjs` 另外需要 Chrome 或 Chromium。
+所有脚本都在 Node.js 22+ 上运行，不需要装任何包；`verify.mjs` 另外需要一个 Chromium 内核的浏览器：Chrome、Edge（Windows 10/11 都自带）、Chromium 或 Brave。
 
 | 路径 | 用途 |
 | --- | --- |
 | [`scripts/outline.mjs`](../../skills/3deck/scripts/outline.mjs) | 章节表、`3deck.json` 草稿、比对两份演示的文字 |
 | [`scripts/build.mjs`](../../skills/3deck/scripts/build.mjs) | 平面版 + 引擎 + 场景 → 单个 HTML 文件（对场景运行 `lint.mjs`） |
 | [`scripts/lint.mjs`](../../skills/3deck/scripts/lint.mjs) | 对场景代码做静态检查，找出已知的坑 |
-| [`scripts/verify.mjs`](../../skills/3deck/scripts/verify.mjs) | 在 Chrome 里验收并截图，写出 `sheet.png` 和 `report.json` |
+| [`scripts/verify.mjs`](../../skills/3deck/scripts/verify.mjs) | 在 Chrome 或 Edge 里验收并截图，写出 `sheet.png` 和 `report.json` |
 | [`assets/engine/`](../../skills/3deck/assets/engine/) | 翻页运行时和文字动效（`runtime.*`）、由表格画出的图表（`chart.*`）、3D 舞台和联动（`stage.*`）、元素套件和有界运动（`kit.js`；工厂元素在 `kit-industry.js`，用零件拼的东西在 `kit-compose.js`，都只打进用到它们的演示）、场景物体上的内容（`anchor.*`）、由描述搭出的房间（`space.js`，目录在 `space.json`；厂房在 `space-factory.js`，诊室在 `space-care.js`，机房在 `space-tech.js`，`thing` 物品在 `space-thing.js`） |
 | [`assets/scenes/`](../../skills/3deck/assets/scenes/) | 现成场景：`tower`、`deepspace`、`meadow`、`rain`、`toon`（以及较早的工作室 `interior`；房间优先用空间）；`_template.js` 用来新做一个 |
 | [`assets/deck-starter.html`](../../skills/3deck/assets/deck-starter.html) | 平面版的起始样式 |
