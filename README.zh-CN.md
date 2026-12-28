@@ -98,6 +98,7 @@ node $S/verify.mjs build/deck-3d.html --source deck.html --out 3deck-verify   # 
 - F 全屏
 - M 动效开关
 - B 或句号：黑屏，再按一次或按翻页键恢复
+- 手机上左右滑动翻页；竖着拿时会提示横过来看，因为竖屏上 16:9 的页面太小，看不清字
 
 镜头还在移动时再按一次翻页，会直接到达这一页，不会多翻一页。
 
